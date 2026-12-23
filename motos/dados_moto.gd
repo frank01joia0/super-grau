@@ -50,8 +50,6 @@ extends Resource
 @export_range(0, 90, 0.1, "radians_as_degrees") var inclinacao_max: float
 @export_range(0, 90, 0.1, "radians_as_degrees") var esterco_max: float
 @export_range(0, 45, 0.1, "radians_as_degrees") var caster: float
-## Quanto do comando de direção muda por segundo (-1 a 1).
-@export var agilidade: float
 
 @export_group("Freios")
 @export var freio_dianteiro_max: float

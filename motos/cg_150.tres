@@ -37,7 +37,6 @@ alcance_corpo = 0.35
 inclinacao_max = 0.733
 esterco_max = 0.61
 caster = 0.46
-agilidade = 2.8
 freio_dianteiro_max = 1950.0
 freio_traseiro_max = 750.0
 curso_dianteiro = 0.115

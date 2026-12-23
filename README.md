@@ -1,6 +1,6 @@
 # Super Grau
 
-Jogo de moto brasileiro, 3D e multiplayer, para Android, Windows e Linux. Feito em Godot 4.8. Versão 2.1.
+Jogo de moto brasileiro, 3D e multiplayer, para Android, Windows e Linux. Feito em Godot 4.8. Versão 2.2.
 
 ![Menu inicial](docs/telas/menu.png)
 
@@ -12,7 +12,7 @@ Jogo de moto brasileiro, 3D e multiplayer, para Android, Windows e Linux. Feito 
 |---|---|
 | ![Entregas](docs/telas/entregas.png) | ![Rodovia em volta do mapa](docs/telas/rodovia.png) |
 
-- Física própria de embreagem, grau e RL, com quatro motos e três níveis de ajuda.
+- Física própria de embreagem, grau e RL, com quatro motos e três níveis de ajuda. O peso de cada moto aparece ao deitar, ao empurrar e no tombo.
 - Cidade brasileira com avenida, estrada de terra, área de manobras e uma rodovia em volta.
 - Botões que fazem grau e RL sozinhos, raspadão com faísca e ré com os pés.
 - Borrachão, zerinho e manobras com o corpo: sem a mão, pé no chão e perna cruzada.
@@ -48,7 +48,7 @@ direita, freio traseiro e embreagem à esquerda. Gás, freios e embreagem são
 botões: segurar aumenta a força aos poucos, soltar alivia. Os botões + e − de marcha só aparecem no
 semiautomático. **GRAU** e **RL** fazem a manobra sozinhos; **RÉ** e **ZERINHO** aparecem com a moto quase
 parada, e **ESTILO** durante o grau.
-Na pausa, em *Controles*, dá para virar por duas setas ou inclinando o aparelho, inverter o lado dos freios, desligar a vibração e mover ou redimensionar tudo.
+Na pausa, em *Controles*, dá para virar por duas setas ou inclinando o aparelho, inverter o lado dos freios, desligar a vibração. Em *Botões na tela*, arraste cada botão para onde quiser e mude o tamanho dele (50% a 220%).
 
 ## Controles padrão
 

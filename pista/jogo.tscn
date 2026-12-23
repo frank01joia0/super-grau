@@ -213,6 +213,13 @@ custom_minimum_size = Vector2(0, 56)
 alignment = 0
 text = "Multiplayer"
 
+[node name="Ajustar" type="Button" parent="MenuPausa/Margem/Lados/Acoes"]
+unique_name_in_owner = true
+theme_type_variation = &"BotaoMenu"
+custom_minimum_size = Vector2(0, 56)
+alignment = 0
+text = "Botões na tela"
+
 [node name="MenuInicial" type="Button" parent="MenuPausa/Margem/Lados/Acoes"]
 unique_name_in_owner = true
 theme_type_variation = &"BotaoMenu"
@@ -292,11 +299,6 @@ custom_minimum_size = Vector2(0, 56)
 alignment = 0
 
 [node name="Vibracao" type="Button" parent="MenuPausa/Margem/Lados/Abas/Controles"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 56)
-alignment = 0
-
-[node name="Ajustar" type="Button" parent="MenuPausa/Margem/Lados/Abas/Controles"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 56)
 alignment = 0

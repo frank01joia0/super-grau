@@ -49,7 +49,6 @@ func _ready() -> void:
 	_ajuda.pressed.connect(Controles.proxima_ajuda)
 	Controles.ajuda_alterada.connect(_mostrar_ajuda)
 	_valor(%Moto, "Moto (trocar volta à largada)", Catalogo.nome(Controles.moto))
-	(%Ajustar as Button).text = "Mover e redimensionar botões"
 	(%Moto as Button).pressed.connect(Controles.proxima_moto)
 	_mostrar_modo()
 	_mostrar_ajuda()

@@ -211,6 +211,9 @@ func _juntar(montes: Dictionary[String, Monte], no: MeshInstance3D, onde: Transf
 			if imagem and not viva:
 				var uv: Vector2 = a[Mesh.ARRAY_TEX_UV][v]
 				cor *= imagem.get_pixel(int(fposmod(uv.x, 1.0) * imagem.get_width()) % imagem.get_width(), int(fposmod(uv.y, 1.0) * imagem.get_height()) % imagem.get_height())
+			# Sombra dos cantos, gravada no modelo.
+			if a[Mesh.ARRAY_COLOR] != null and not viva:
+				cor *= (a[Mesh.ARRAY_COLOR][v] as Color).linear_to_srgb()
 			monte.cores.append(cor)
 			if a[Mesh.ARRAY_BONES] != null:
 				monte.ossos.append_array((a[Mesh.ARRAY_BONES] as PackedInt32Array).slice(v * 4, v * 4 + 4))

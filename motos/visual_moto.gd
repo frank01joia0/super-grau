@@ -52,6 +52,9 @@ func _ready() -> void:
 		var logo: Label3D = _texto(_pecas["Logo" + lado], Catalogo.logo(dados.id()), 0.045, Color.WHITE)
 		_logos.append(logo)
 		logo.rotation.y = PI / 2.0 if lado == "D" else -PI / 2.0
+	for nome: String in ["Pintura", "Pintura2"]:
+		_materiais[nome].clearcoat_enabled = true
+		_materiais[nome].clearcoat_roughness = 0.08
 	pintar()
 	_texto(_pecas["Placa"], PLACA, 0.036, Color(0.05, 0.05, 0.08)).rotation.x = -0.25
 	_tela = _texto(_pecas["Tela"], "", 0.03, Color(0.75, 0.92, 1.0))

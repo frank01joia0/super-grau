@@ -40,8 +40,8 @@ const FOLGA_DIRECAO: float = 0.08
 const FOLGA_CORPO: float = 0.4
 const INCLINACAO_TOTAL: float = deg_to_rad(28.0)
 const FOLGA_INCLINACAO: float = 0.06
-const ESCALA_MIN: float = 0.6
-const ESCALA_MAX: float = 1.8
+const ESCALA_MIN: float = 0.5
+const ESCALA_MAX: float = 2.2
 const FUNDO: Color = Color(0.05, 0.06, 0.08, 0.5)
 const BORDA: Color = Color(1, 1, 1, 0.55)
 const CHEIO: Color = Color(1.0, 0.76, 0.1, 0.85)
@@ -67,7 +67,10 @@ var _alavanca: Vector2 = Vector2.ZERO
 var _escolhida: String = ""
 var _lateral: float = 0.0
 var _cortava: bool = false
-var _barra_ajuste: HBoxContainer
+var _barra_ajuste: PanelContainer
+var _nome_ajuste: Label
+var _tamanho: HSlider
+var _todos: CheckButton
 
 
 func _ready() -> void:
@@ -76,19 +79,54 @@ func _ready() -> void:
 	for menu: CanvasLayer in menus:
 		menu.visibility_changed.connect(_soltar_tudo)
 	moto.bateu.connect(func(forca: float) -> void: _vibrar(roundi(clampf(forca * 25.0, 30.0, 250.0)), clampf(forca / 8.0, 0.2, 1.0)))
-	_barra_ajuste = HBoxContainer.new()
-	_barra_ajuste.add_theme_constant_override("separation", 14)
+	_montar_ajuste()
+
+
+func _montar_ajuste() -> void:
+	_barra_ajuste = PanelContainer.new()
+	_barra_ajuste.theme_type_variation = &"Cartao"
 	_barra_ajuste.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	_barra_ajuste.offset_top = 170.0
+	_barra_ajuste.offset_top = 120.0
 	_barra_ajuste.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	add_child(_barra_ajuste)
-	for item: Array in [["Menor", _redimensionar.bind(1.0 / 1.1)], ["Maior", _redimensionar.bind(1.1)], ["Restaurar", _restaurar], ["Pronto", _terminar_ajuste]]:
+	var coluna: VBoxContainer = VBoxContainer.new()
+	coluna.add_theme_constant_override("separation", 8)
+	_barra_ajuste.add_child(coluna)
+	var dica: Label = Label.new()
+	dica.text = "Arraste um botão para mudar o lugar. Toque nele e use a barra para mudar o tamanho."
+	dica.theme_type_variation = &"Discreto"
+	coluna.add_child(dica)
+	var linha: HBoxContainer = HBoxContainer.new()
+	linha.add_theme_constant_override("separation", 14)
+	coluna.add_child(linha)
+	_nome_ajuste = Label.new()
+	_nome_ajuste.custom_minimum_size.x = 250.0
+	linha.add_child(_nome_ajuste)
+	_tamanho = HSlider.new()
+	_tamanho.min_value = ESCALA_MIN * 100.0
+	_tamanho.max_value = ESCALA_MAX * 100.0
+	_tamanho.step = 5.0
+	_tamanho.custom_minimum_size = Vector2(260, 56)
+	_tamanho.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_tamanho.focus_mode = Control.FOCUS_NONE
+	_tamanho.value_changed.connect(func(valor: float) -> void: _mudar_tamanho(valor / 100.0))
+	linha.add_child(_tamanho)
+	_todos = CheckButton.new()
+	_todos.text = "Todos"
+	_todos.focus_mode = Control.FOCUS_NONE
+	_todos.toggled.connect(func(_ligado: bool) -> void: _mostrar_ajuste())
+	linha.add_child(_todos)
+	var botoes: HBoxContainer = HBoxContainer.new()
+	botoes.add_theme_constant_override("separation", 14)
+	coluna.add_child(botoes)
+	for item: Array in [["Restaurar este", _restaurar_escolhida], ["Restaurar todos", _restaurar], ["Pronto", _terminar_ajuste]]:
 		var botao: Button = Button.new()
 		botao.text = item[0]
-		botao.custom_minimum_size = Vector2(130, 64)
+		botao.custom_minimum_size = Vector2(0, 56)
+		botao.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		botao.focus_mode = Control.FOCUS_NONE
 		botao.pressed.connect(item[1])
-		_barra_ajuste.add_child(botao)
+		botoes.add_child(botao)
 	_barra_ajuste.hide()
 
 
@@ -135,6 +173,7 @@ func comecar_ajuste() -> void:
 	ajustando = true
 	_escolhida = "acelerador"
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_mostrar_ajuste()
 	_barra_ajuste.show()
 
 
@@ -198,6 +237,7 @@ func _apertar(dedo: int, onde: Vector2) -> void:
 		if peca.is_empty() or _barra_ajuste.get_global_rect().has_point(onde):
 			return
 		_escolhida = peca
+		_mostrar_ajuste()
 	if peca.is_empty() or _dedos.values().has(peca):
 		return
 	_dedos[dedo] = peca
@@ -309,13 +349,32 @@ func _vibrar(milissegundos: int, forca: float) -> void:
 
 
 func _redimensionar(fator: float) -> void:
-	var ajuste: Vector3 = Controles.toque[_escolhida]
-	ajuste.z = clampf(ajuste.z * fator, ESCALA_MIN, ESCALA_MAX)
-	Controles.toque[_escolhida] = ajuste
+	_mudar_tamanho(Controles.toque[_escolhida].z * fator)
+	_mostrar_ajuste()
+
+
+func _mudar_tamanho(escala: float) -> void:
+	for peca: String in PECAS:
+		if peca == _escolhida or _todos.button_pressed:
+			Controles.toque[peca].z = clampf(escala, ESCALA_MIN, ESCALA_MAX)
+	_mostrar_ajuste()
+
+
+func _mostrar_ajuste() -> void:
+	var nome: String = "Todos" if _todos.button_pressed else ("Alavanca" if _escolhida == "guidao" else Controles.NOMES[_escolhida])
+	_nome_ajuste.text = "%s: %d%%" % [nome, roundi(Controles.toque[_escolhida].z * 100.0)]
+	# Sem sinal: a barra anda de 5 em 5 e mudaria o tamanho feito com a pinça.
+	_tamanho.set_value_no_signal(Controles.toque[_escolhida].z * 100.0)
+
+
+func _restaurar_escolhida() -> void:
+	Controles.toque[_escolhida] = Controles.TOQUE_PADRAO[_escolhida]
+	_mostrar_ajuste()
 
 
 func _restaurar() -> void:
 	Controles.toque = Controles.TOQUE_PADRAO.duplicate()
+	_mostrar_ajuste()
 
 
 func _terminar_ajuste() -> void:

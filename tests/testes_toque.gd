@@ -125,6 +125,15 @@ func _ajuste() -> void:
 	_arrastar(1, antes + Vector2(150, 190))
 	await _quadros(2)
 	_conferir("dois dedos aumentam a peça", absf(Controles.toque["embreagem"].z - 1.5) < 0.01, "%.2f" % Controles.toque["embreagem"].z)
+	var barra: HSlider = _toque.find_children("*", "HSlider", true, false)[0] as HSlider
+	barra.value = 80.0
+	_conferir("a barra muda só a peça escolhida", is_equal_approx(Controles.toque["embreagem"].z, 0.8) and Controles.toque["grau"].z == 1.0, "")
+	var todos: CheckButton = _toque.find_children("*", "CheckButton", true, false)[0] as CheckButton
+	todos.button_pressed = true
+	barra.value = 150.0
+	_conferir("com Todos, muda todas", Toque.PECAS.keys().all(func(p: String) -> bool: return is_equal_approx(Controles.toque[p].z, 1.5)), "")
+	_conferir("mudar o tamanho não muda o lugar", Controles.toque["grau"].x == Controles.TOQUE_PADRAO["grau"].x, "")
+	todos.button_pressed = false
 	_conferir("ajuste não aciona a moto", _moto.trem.manete == 0.0, "")
 	_soltar(0)
 	_soltar(1)

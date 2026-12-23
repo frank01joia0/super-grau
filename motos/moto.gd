@@ -63,9 +63,15 @@ const RASPAR_FREADA: float = 1.0
 const FREADA_RL: float = 4.5
 ## Abaixo disto (m/s) não há embalo para o RL.
 const VELOCIDADE_MIN_RL: float = 4.0
-## Passo de quem empurra a moto para trás com os pés (m/s), e a força disso (m/s²).
+## Passo de quem empurra a moto para trás com os pés (m/s), e a força das pernas (N).
 const VELOCIDADE_RE: float = 1.2
-const EMPURRAO_RE: float = 2.0
+const EMPURRAO_RE: float = 320.0
+## O braço do piloto é o mesmo em toda moto: quanto mais peso, mais ela demora a deitar (comando por segundo × kg).
+const BRACO_DO_PILOTO: float = 570.0
+## Nesta velocidade (m/s) o giro das rodas dobra a resistência a mudar de lado.
+const VELOCIDADE_GIROSCOPIO: float = 60.0
+## Conjunto (kg) em que os botões de manobra foram ajustados. Mais pesada, a frente sobe mais devagar.
+const MASSA_MANOBRA: float = 203.0
 ## Borrachão e zerinho: começa quase parado (m/s), roda nesta guinada (rad/s) e deita para dentro.
 const VELOCIDADE_QUEIMAR: float = 2.5
 const GIRO_ZERINHO: float = 2.6
@@ -76,6 +82,8 @@ const ADERENCIA_QUEIMANDO: float = 0.3
 const POSE_MAX: float = 4.0
 const ANGULO_POSE: float = deg_to_rad(20.0)
 const BALANCO_POSE: float = deg_to_rad(9.0)
+## Altura do centro de massa da moto sem piloto (m).
+const MASSA_BAIXA: float = 0.5
 const CAMADA_PISO: int = 1
 const GRUPO_TERRA: StringName = &"terra"
 
@@ -195,6 +203,11 @@ func _ready() -> void:
 	$Guidao.position = dados.mesa()
 
 
+## Quanto do comando de direção (-1 a 1) muda por segundo.
+func agilidade(v: float) -> float:
+	return BRACO_DO_PILOTO / mass / (1.0 + absf(v) / VELOCIDADE_GIROSCOPIO)
+
+
 ## Velocidade para a frente em m/s.
 func velocidade() -> float:
 	return linear_velocity.dot(-global_basis.z)
@@ -268,7 +281,7 @@ func _integrate_forces(estado: PhysicsDirectBodyState3D) -> void:
 		_cair()
 		return
 
-	_direcao_suave = move_toward(_direcao_suave, direcao, dados.agilidade * estado.step)
+	_direcao_suave = move_toward(_direcao_suave, direcao, agilidade(v) * estado.step)
 	var uma_roda: bool = dianteira.no_chao != traseira.no_chao
 	if manobra != 0:
 		_conduzida = manobra
@@ -358,7 +371,7 @@ func _conduzir(estado: PhysicsDirectBodyState3D, v: float, freio: float) -> floa
 	if (traseira if no_grau else dianteira).no_chao and (alvo != 0.0 or not dianteira.no_chao or not traseira.no_chao):
 		var pedido: float = (alvo - arfagem()) * MANOBRA_RESPOSTA
 		var subindo: bool = pedido * _conduzida > 0.0
-		var limite: float = MANOBRA_GIRO_MAX if subindo else MANOBRA_GIRO_DESCIDA
+		var limite: float = MANOBRA_GIRO_MAX * MASSA_MANOBRA / mass if subindo else MANOBRA_GIRO_DESCIDA
 		var falta: float = clampf(pedido, -limite, limite) - angular_velocity.dot(global_basis.x)
 		# O teto evita que o ajuste passe do pedido em um passo só, quando a roda perde o apoio.
 		var forca: float = minf(MANOBRA_FORCA * _inercia_no_apoio(), dados.inercia.x * 0.5 / estado.step)
@@ -371,8 +384,8 @@ func _dar_re(estado: PhysicsDirectBodyState3D, v: float) -> void:
 	trem.acelerador = 0.0
 	if v > 1.0 or not dianteira.no_chao or not traseira.no_chao:
 		return
-	var empurrao: float = clampf((-VELOCIDADE_RE - v) * 4.0, -EMPURRAO_RE, EMPURRAO_RE)
-	estado.apply_central_force(-global_basis.z * empurrao * mass)
+	var empurrao: float = clampf((-VELOCIDADE_RE - v) * 4.0 * mass, -EMPURRAO_RE, EMPURRAO_RE)
+	estado.apply_central_force(-global_basis.z * empurrao)
 
 
 ## Para começar, quase parada; rodando, a traseira anda de lado e pode ir mais rápido.
@@ -519,6 +532,10 @@ func _cair() -> void:
 
 func _mudar_queda(novo: bool) -> void:
 	caido = novo
+	# Caída, a moto rola só com o próprio peso: o piloto foi para o outro lado.
+	mass = dados.massa_moto + (0.0 if novo else dados.massa_piloto)
+	inertia = dados.inercia * mass / (dados.massa_moto + dados.massa_piloto)
+	center_of_mass = Vector3(0, MASSA_BAIXA, dados.centro_de_massa.z) if novo else dados.centro_de_massa
 	# De pé, o raio de cada roda apoia a moto. Caída, ela rola sobre formas sólidas.
 	$RodaDianteira.set_deferred("disabled", not novo)
 	$RodaTraseira.set_deferred("disabled", not novo)

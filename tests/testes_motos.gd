@@ -19,6 +19,7 @@ func _ready() -> void:
 		await _modos(id)
 		await _manobras(id)
 		await _terra(id)
+		await _peso(id)
 		print("MEDIDAS %s %s" % [id, _medidas[id]])
 		_moto.free()
 	_comparar()
@@ -137,6 +138,34 @@ func _manobras(id: String) -> void:
 		"%.0f graus, %d pontos" % [rl, _moto.pontuacao.total])
 
 
+## O peso tem de aparecer ao deitar, ao empurrar com os pés e no tombo.
+func _peso(id: String) -> void:
+	var medidas: Dictionary = _medidas[id]
+	_preparar(15.0, TremDeForca.Modo.AUTOMATICO, Vector3(0, 0.05, 100))
+	_moto.acelerador = 0.2
+	_moto.direcao = 1.0
+	var passos: int = 0
+	while _moto.inclinacao() < _moto.dados.inclinacao_max * 0.85 and passos < 300:
+		await _passos(1)
+		passos += 1
+	medidas["deitar"] = snappedf(passos * PASSO, 0.01)
+	_preparar(0.0, TremDeForca.Modo.AUTOMATICO)
+	await _passos(60)
+	_moto.re = true
+	await _passos(30)
+	medidas["empurrar"] = snappedf(-_moto.velocidade(), 0.01)
+	await _passos(180)
+	_conferir("%s: dá para empurrar para trás" % id, _moto.velocidade() < -0.8, "%.2f m/s" % _moto.velocidade())
+	_moto.re = false
+	var de_pe: float = _moto.mass
+	_moto._cair()
+	await _passos(5)
+	_conferir("%s: caída, pesa só a moto" % id, is_equal_approx(_moto.mass, _moto.dados.massa_moto), "%.0f kg" % _moto.mass)
+	_moto.levantar()
+	await _passos(5)
+	_conferir("%s: em pé, pesa a moto e o piloto" % id, is_equal_approx(_moto.mass, de_pe), "%.0f kg" % _moto.mass)
+
+
 func _terra(id: String) -> void:
 	_moto.ajuda = Moto.Ajuda.INICIANTE
 	_preparar(60.0 / 3.6, TremDeForca.Modo.AUTOMATICO, Vector3(150, 0.05, 150))
@@ -164,6 +193,8 @@ func _comparar() -> void:
 	var bmw: Dictionary = _medidas["s1000rr"]
 	_conferir("aceleração: CG < Sahara < XJ6 < S1000RR",
 		cg["0-80"] > sahara["0-80"] * 1.2 and sahara["0-80"] > xj6["0-80"] * 1.2 and xj6["0-80"] > bmw["0-80"] * 1.05, "")
+	_conferir("a leve deita antes das pesadas", cg["deitar"] < sahara["deitar"] and sahara["deitar"] < xj6["deitar"] and cg["deitar"] < bmw["deitar"] * 0.85, "")
+	_conferir("a pesada demora mais para sair do lugar empurrada", cg["empurrar"] > sahara["empurrar"] and sahara["empurrar"] > bmw["empurrar"] and bmw["empurrar"] > xj6["empurrar"] * 0.99, "")
 	_conferir("XJ6 é estável: no gás a frente quase não sobe", xj6["gas+corpo"] < 12, "")
 	_conferir("CG não empina no gás, nem com o corpo", cg["gas+corpo"] < 5, "")
 	_conferir("Sahara empina no gás com o corpo", sahara["gas+corpo"] > 15, "")

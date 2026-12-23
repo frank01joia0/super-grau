@@ -31,6 +31,9 @@ Teclado / controle / toque ─► jogo.gd ─► Moto (RigidBody3D) ─► visua
 - **`TremDeForca`** (motor, embreagem, câmbio, roda) não usa nós e é testado sozinho.
   Embreagem e pneu são atritos com limite: ou andam presos, ou patinam. O tranco
   da embreagem sai dessa conta, sem regra especial. A embreagem é automática; a manete só solta mais.
+- **Peso:** a força do piloto é a mesma em toda moto, então a mais pesada demora mais para deitar, para
+  levantar a frente pelo botão e para andar de ré. O giro das rodas endurece a direção com a velocidade.
+  No tombo, o piloto sai da conta e a moto fica só com o próprio peso.
 - **Contra-esterço:** o piloto corrige a guinada sozinho; sem isso, toda derrapada vira rodada.
 - **Peso do piloto:** mover o corpo desloca o centro de massa. Na CG, isso decide se há RL e
   se o grau passa do ponto. Ponto de equilíbrio = peso acima do cubo da roda de apoio.
@@ -111,6 +114,9 @@ No PC de desenvolvimento (placa integrada AMD Renoir, 1560x720, sem limite), com
 | Média | 11,5 ms | 743 mil |
 | Baixa | 5,9 ms | 500 mil |
 
+A tabela é da versão 2.1. Na 2.2, com os modelos novos e 8 motos na qualidade média (1280x720), a placa de
+vídeo levou 8,4 ms por quadro, contra 8,7 ms da 2.1 na mesma cena.
+
 No celular ainda não foi medido.
 
 ## Refazer modelos e sons
@@ -119,6 +125,10 @@ No celular ainda não foi medido.
 python3 ferramentas/gerar_sons.py
 blender -b --factory-startup -P ferramentas/modelar_motos.py -- cg_150
 ```
+
+As formas básicas (chapa com vinco, volume fechado, faixa, relevo) ficam em `formas.py`, as peças comuns em
+`pecas_moto.py` e o desenho de cada moto em `modelar_motos.py`. Com `RAPIDO=1` a sombra dos cantos não é
+calculada, bom para testar formas.
 
 Depois de mudar um modelo, refaça as versões de longe (abre uma janela por alguns segundos) e importe:
 
