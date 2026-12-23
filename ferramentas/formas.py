@@ -27,6 +27,8 @@ MATERIAIS = {  # cor, metálico, aspereza
 }
 # Relevo fino, por material: nome da textura e tamanho dela (m).
 GRAOS = {"Plastico": ("grao", .06), "PretoFosco": ("grao", .09), "Banco": ("couro", .07), "MotorEscuro": ("fundido", .08), "Fundido": ("fundido", .08), "Borracha": ("grao", .05)}
+# Peças que o jogo só mostra se o jogador as puser na oficina.
+DA_OFICINA = ("PonteiraEsportiva", "Cano", "Turbo")
 TRANSPARENTES = {"Lente": .22, "Bolha": .45}
 
 
@@ -422,14 +424,16 @@ class Moto:
             cena.render.bake.target = "VERTEX_COLORS"
             bpy.context.view_layer.update()
             bpy.ops.object.select_all(action="DESELECT")
+            # As da oficina ficam no lugar de outras: fariam sombra onde não estão.
             for o in objs:
-                o.select_set(True)
-            bpy.context.view_layer.objects.active = objs[0]
+                o.hide_render = o.name in DA_OFICINA
+                o.select_set(not o.hide_render)
+            bpy.context.view_layer.objects.active = next(o for o in objs if not o.hide_render)
             bpy.ops.object.bake(type="AO")
         for o in objs:
             me, n = o.data, len(o.data.vertices)
             cor, co = np.ones(n * 4, np.float32), np.empty(n * 3, np.float32)
-            if "RAPIDO" not in os.environ:
+            if "RAPIDO" not in os.environ and o.name not in DA_OFICINA:
                 me.color_attributes["Cor"].data.foreach_get("color", cor)
             me.vertices.foreach_get("co", co)
             cor, co = cor.reshape(-1, 4), co.reshape(-1, 3) + np.array(o.matrix_world.translation)

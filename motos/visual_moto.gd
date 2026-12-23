@@ -21,6 +21,8 @@ const PISCA: float = 0.7
 ## Barra de raspar: distância do cubo traseiro para cima e para trás. Encosta no chão junto com Pontuacao.ANGULO_RASPAR.
 const BARRA: Vector2 = Vector2(0.28, 0.4)
 const ALCANCE_BARRA: float = 0.37
+## Peças do modelo que saem junto quando o motor é trocado.
+const DO_MOTOR: Array[String] = ["Motor", "Escape", "Ponteira", "PonteiraEsportiva", "Cano", "Turbo"]
 const PLACA: String = "GRA0U26"
 
 var _pecas: Dictionary[String, Node3D] = {}
@@ -34,6 +36,8 @@ var freio: float = 0.0
 var embreagem: float = 0.0
 var pedal_freio: float = 0.0
 var _tela: SubViewport
+var _outro_motor: Node3D
+var _neon: OmniLight3D
 var _tela_ha: float = 0.0
 var _logos: Array[Label3D] = []
 var _marcha: int = 0
@@ -72,11 +76,11 @@ func _ready() -> void:
 	_texto(_pecas["Placa"], PLACA, 0.036, Color(0.05, 0.05, 0.08)).rotation.x = -0.25
 	_criar_painel()
 	_materiais["Farol"].emission_enabled = true
-	_materiais["Farol"].emission = Color(1, 0.95, 0.82)
 	_materiais["Lanterna"].emission_enabled = true
 	_materiais["Lanterna"].emission = Color(1, 0.03, 0.02)
 	for nome: String in ["PiscaE", "PiscaD"]:
 		_materiais[nome].emission = Color(1, 0.45, 0.02)
+	equipar()
 
 
 ## O mostrador é uma tela 2D colada no modelo; só é redesenhada quando alguém pode ver.
@@ -182,6 +186,65 @@ func _criar_barra(modelo: Node3D, dados: DadosMoto) -> void:
 		Qualidade.alcance(no, 0.0, MEDIA)
 
 
+## Mostra as peças da oficina. O modelo já traz as ponteiras e a turbina; o motor de outra moto vem do modelo dela.
+func equipar() -> void:
+	var pecas: Dictionary = _moto.pecas
+	if is_instance_valid(_outro_motor):
+		_outro_motor.free()
+	var id: String = _moto.dados.id()
+	var doador: String = _moto.dados.id_motor()
+	var donos: Dictionary[String, Node3D] = {}
+	for nome: String in DO_MOTOR:
+		_pecas[nome].visible = doador == id
+		donos[nome] = _pecas[nome]
+	if doador != id:
+		_outro_motor = Node3D.new()
+		var modelo: Node3D = (load(PASTA + doador + ".glb") as PackedScene).instantiate() as Node3D
+		# Alinhado pelo pinhão, para a corrente continuar reta.
+		_outro_motor.position = _pecas["Corrente"].position - (modelo.find_child("Corrente") as Node3D).position
+		_outro_motor.position.x = 0.0
+		for nome: String in DO_MOTOR:
+			var no: MeshInstance3D = modelo.find_child(nome) as MeshInstance3D
+			no.owner = null
+			no.reparent(_outro_motor, false)
+			_separar_materiais(no)
+			Qualidade.alcance(no, 0.0, MEDIA)
+			donos[nome] = no
+		modelo.free()
+		_pecas["Motor"].get_parent().add_child(_outro_motor)
+	var escape: int = Oficina.opcao(pecas, "escape")
+	donos["Ponteira"].visible = donos["Ponteira"].visible and escape == 0
+	donos["PonteiraEsportiva"].visible = donos["PonteiraEsportiva"].visible and escape in [1, 2]
+	donos["Cano"].visible = donos["Cano"].visible and escape == 3
+	donos["Turbo"].visible = donos["Turbo"].visible and Oficina.opcao(pecas, "turbo") > 0
+	_pecas["Retrovisor"].visible = Oficina.opcao(pecas, "retrovisor") == 0
+	_materiais["Farol"].emission = Oficina.CORES_FAROL[Oficina.opcao(pecas, "farol")]
+
+	var cor_roda: int = Oficina.opcao(pecas, "roda")
+	for nome: String in ["RodaDianteira", "RodaTraseira"]:
+		var malha: MeshInstance3D = _pecas[nome] as MeshInstance3D
+		for i: int in malha.mesh.get_surface_count():
+			if malha.mesh.surface_get_material(i).resource_name == "PretoBrilho":
+				var tinta: StandardMaterial3D = _materiais["PretoBrilho"]
+				if cor_roda > 0:
+					tinta = tinta.duplicate() as StandardMaterial3D
+					tinta.albedo_color = Oficina.CORES_RODA[cor_roda]
+				malha.set_surface_override_material(i, tinta)
+
+	var neon: int = Oficina.opcao(pecas, "neon")
+	if _neon == null and neon > 0:
+		_neon = OmniLight3D.new()
+		_neon.position = Vector3(0, 0.22, 0)
+		_neon.omni_range = 1.6
+		_neon.light_energy = 3.0
+		_neon.distance_fade_enabled = true
+		_neon.distance_fade_begin = MEDIA
+		add_child(_neon)
+	if _neon:
+		_neon.visible = neon > 0
+		_neon.light_color = Oficina.CORES_NEON[neon]
+
+
 func pintar() -> void:
 	var cor: Color = Catalogo.cor(_moto.dados.id(), _moto.cor)
 	_materiais["Pintura"].albedo_color = cor
@@ -226,10 +289,10 @@ func _physics_process(delta: float) -> void:
 	var tras: Moto.Roda = _moto.traseira
 	var trem: TremDeForca = _moto.trem
 	# Gira em torno da coluna de direção, que é inclinada pelo caster.
-	var pivo: Vector3 = frente.cubo_estendido
+	var pivo: Vector3 = frente.cubo_estendido - frente.eixo_suspensao * _moto.dados.rebaixo
 	var giro: Basis = Basis(frente.eixo_suspensao, -_moto.esterco)
 	_pecas["Direcao"].transform = Transform3D(giro, pivo - giro * pivo)
-	_pecas["Garfo"].position = frente.eixo_suspensao * frente.compressao
+	_pecas["Garfo"].position = frente.eixo_suspensao * (frente.compressao + _moto.dados.rebaixo)
 	_pecas["RodaDianteira"].rotation.x = -frente.giro
 	_pecas["RodaTraseira"].position = tras.cubo_estendido + tras.eixo_suspensao * tras.compressao
 	_pecas["RodaTraseira"].rotation.x = -tras.giro

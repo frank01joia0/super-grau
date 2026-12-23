@@ -7,6 +7,7 @@ signal ajuda_alterada
 signal moto_alterada
 signal vista_alterada
 signal cor_alterada
+signal pecas_alteradas
 signal video_alterado
 
 ## Como virar na tela de toque.
@@ -14,6 +15,8 @@ enum Direcao { ALAVANCA, SETAS, INCLINACAO }
 
 enum Vista { ATRAS, OLHOS, LADO }
 
+## Quantas cores cabem no número da rede.
+const CORES_NA_REDE: int = 16
 const ARQUIVO: String = "user://controles.cfg"
 const NOMES_VISTA: Dictionary[Vista, String] = {
 	Vista.ATRAS: "terceira pessoa", Vista.OLHOS: "primeira pessoa", Vista.LADO: "lateral",
@@ -140,6 +143,8 @@ var moto: String = Catalogo.ids()[0]
 var vista: Vista = Vista.ATRAS
 ## Moto -> cor escolhida, em Catalogo.CORES.
 var cores: Dictionary[String, int] = {}
+## Moto -> peças da oficina.
+var pecas: Dictionary[String, Dictionary] = {}
 var qualidade: Qualidade.Nivel = Qualidade.Nivel.MEDIA if OS.has_feature("mobile") else Qualidade.Nivel.ALTA
 ## Limite de quadros por segundo; zero é sem limite.
 var quadros: int = 60 if OS.has_feature("mobile") else 0
@@ -217,6 +222,17 @@ func proximo_limite() -> void:
 
 func cor() -> int:
 	return cores.get(moto, 0)
+
+
+## Cor e peças em um número só, como viaja pela rede. Um servidor antigo só entende a cor.
+func pintura() -> int:
+	return cor() + CORES_NA_REDE * Oficina.fechar(pecas.get(moto, {}))
+
+
+func mudar_pecas(novas: Dictionary) -> void:
+	pecas[moto] = Oficina.limpar(moto, novas)
+	salvar_opcoes()
+	pecas_alteradas.emit()
 
 
 func mudar_cor(nova: int) -> void:
@@ -313,6 +329,8 @@ func salvar(caminho: String = ARQUIVO) -> Error:
 	arquivo.set_value("video", "quadros", quadros)
 	for id: String in cores:
 		arquivo.set_value("cores", id, cores[id])
+	for id: String in pecas:
+		arquivo.set_value("pecas", id, pecas[id])
 	arquivo.set_value("opcoes", "nome", nome)
 	arquivo.set_value("opcoes", "servidor", servidor)
 	arquivo.set_value("opcoes", "direcao", direcao)
@@ -355,6 +373,9 @@ func carregar(caminho: String) -> void:
 		var escolhida: Variant = _lido(arquivo, "cores", id_cor)
 		if escolhida is int and escolhida in range(Catalogo.CORES.size()):
 			cores[id_cor] = escolhida
+		var montada: Variant = _lido(arquivo, "pecas", id_cor)
+		if montada is Dictionary:
+			pecas[id_cor] = Oficina.limpar(id_cor, montada as Dictionary)
 	nome = Salas.limpar_nome(str(arquivo.get_value("opcoes", "nome", nome)))
 	servidor = str(arquivo.get_value("opcoes", "servidor", servidor))
 	var virar: Variant = _lido(arquivo, "opcoes", "direcao")

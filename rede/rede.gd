@@ -82,10 +82,11 @@ func _ready() -> void:
 			_salas.caiu(id))
 	Controles.moto_alterada.connect(func() -> void:
 		if situacao == Situacao.NA_SALA:
-			_ao_servidor(&"mudar_moto", [Controles.moto, Controles.cor()]))
-	Controles.cor_alterada.connect(func() -> void:
-		if na_sala():
-			_ao_servidor(&"mudar_moto", [Controles.moto, Controles.cor()]))
+			_ao_servidor(&"mudar_moto", [Controles.moto, Controles.pintura()]))
+	for aviso: Signal in [Controles.cor_alterada, Controles.pecas_alteradas]:
+		aviso.connect(func() -> void:
+			if na_sala():
+				_ao_servidor(&"mudar_moto", [Controles.moto, Controles.pintura()]))
 
 
 func na_sala() -> bool:
@@ -121,7 +122,7 @@ func hospedar(local: bool, porta: int = PORTA) -> Error:
 		return roundi(_enet(id).get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME)) if id in multiplayer.get_peers() else 0
 	if local:
 		_salas.chegou(1)
-		_salas.entrar(1, Salas.VERSAO, true, "", Controles.nome, Controles.moto, Controles.cor(), "")
+		_salas.entrar(1, Salas.VERSAO, true, "", Controles.nome, Controles.moto, Controles.pintura(), "")
 		_resposta = PacketPeerUDP.new()
 		if _resposta.bind(PORTA_BUSCA) != OK:
 			_resposta = null
@@ -278,7 +279,7 @@ func _ao_conectar() -> void:
 	_enet(1).set_timeout(32, SILENCIO_MIN, SILENCIO_MAX)
 	var voltando: bool = situacao == Situacao.VOLTANDO
 	_ao_servidor(&"entrar", [Salas.VERSAO, _criar and not voltando, codigo if voltando else _codigo_pedido,
-		Controles.nome, Controles.moto, Controles.cor(), _ficha])
+		Controles.nome, Controles.moto, Controles.pintura(), _ficha])
 
 
 func _ao_chegar(id: int) -> void:
@@ -400,7 +401,7 @@ func cli_sala(novo_dono: int, nova_colisao: bool, esta_andando: bool, lista: Arr
 			continue
 		var j: Dictionary = item
 		# A moto vira caminho de arquivo: só valem as conhecidas.
-		if j.get("vaga") is int and j.get("nome") is String and j.get("moto") in Catalogo.ids() and j.get("cor") is int \
+		if j.get("vaga") is int and j.get("nome") is String and j.get("moto") in Catalogo.ids() and j.get("cor") is int and Salas.cor_valida(j["cor"]) == j["cor"] \
 				and j.get("conectado") is bool and j.get("pontos") is int and j.get("tempo") is int \
 				and j.get("portao") is int and int(j["portao"]) in range(Modos.PORTOES.size() + 1) and j.get("ping") is int:
 			j["nome"] = Salas.limpar_nome(j["nome"])

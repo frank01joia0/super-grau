@@ -154,6 +154,9 @@ var cor: int = 0:
 		if is_node_ready():
 			($Visual as VisualMoto).pintar()
 
+## Peças da oficina: id -> opção.
+var pecas: Dictionary = {}
+
 ## Quanto a moto já virou para o lado da seta (rad).
 var _ultima_pose: int = 0
 var _virou: float = 0.0
@@ -170,30 +173,45 @@ var _massa_contato: float
 
 
 func _ready() -> void:
-	mass = dados.massa_moto + dados.massa_piloto
-	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
-	center_of_mass = dados.centro_de_massa
-	inertia = dados.inercia
-
 	if remota:
 		freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
 		freeze = true
 		collision_layer = 0
 		collision_mask = 0
+	_montar()
 
+
+## Troca as peças com a moto parada na oficina.
+func equipar(novas: Dictionary) -> void:
+	pecas = novas
+	dados = Oficina.montar(dados.id(), pecas)
+	_montar()
+	($Visual as VisualMoto).equipar()
+	$Som.call("equipar")
+
+
+func _montar() -> void:
+	mass = dados.massa_moto + dados.massa_piloto
+	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
+	center_of_mass = dados.centro_de_massa
+	inertia = dados.inercia
+
+	var modo: TremDeForca.Modo = trem.modo if trem else TremDeForca.Modo.AUTOMATICO
 	trem = TremDeForca.new(dados)
+	trem.modo = modo
 	var altura: float = dados.centro_de_massa.y
 	_massa_contato = 1.0 / (1.0 / mass + altura * altura / dados.inercia.x)
 
 	var meio: float = dados.entre_eixos / 2.0
+	var eixo_frente: Vector3 = Vector3(0, cos(dados.caster), sin(dados.caster))
 	dianteira.raio = dados.raio_dianteiro
-	dianteira.cubo_estendido = Vector3(0, dados.raio_dianteiro, -meio)
-	dianteira.eixo_suspensao = Vector3(0, cos(dados.caster), sin(dados.caster))
+	dianteira.cubo_estendido = Vector3(0, dados.raio_dianteiro, -meio) + eixo_frente * dados.rebaixo
+	dianteira.eixo_suspensao = eixo_frente
 	dianteira.curso = dados.curso_dianteiro
 	dianteira.mola = dados.mola_dianteira
 	dianteira.amortecedor = dados.amortecedor_dianteiro
 	traseira.raio = dados.raio_traseiro
-	traseira.cubo_estendido = Vector3(0, dados.raio_traseiro, meio)
+	traseira.cubo_estendido = Vector3(0, dados.raio_traseiro + dados.rebaixo, meio)
 	traseira.eixo_suspensao = Vector3.UP
 	traseira.curso = dados.curso_traseiro
 	traseira.mola = dados.mola_traseira
@@ -266,7 +284,8 @@ func reposicionar(destino: Transform3D, velocidade_inicial: float = 0.0) -> void
 
 
 func _integrate_forces(estado: PhysicsDirectBodyState3D) -> void:
-	if remota:
+	# Presa: moto de outro jogador ou no rolo da oficina.
+	if freeze:
 		return
 	var v: float = velocidade()
 	var batida: float = (linear_velocity - _velocidade_anterior).length()

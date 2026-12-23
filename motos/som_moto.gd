@@ -3,6 +3,8 @@ extends Node3D
 
 const PASTA: String = "res://sons/"
 const VOLUME_MOTOR: float = 0.75
+## Original, ponteira esportiva, completo de titânio e só o cano.
+const VOLUME_ESCAPE: Array[float] = [1.0, 1.25, 1.35, 1.6]
 const SUAVIDADE: float = 18.0
 const DESLIZE_MIN: float = 1.6
 const DESLIZE_TOTAL: float = 7.0
@@ -19,6 +21,12 @@ var _partida: AudioStreamPlayer3D
 var _troca: AudioStreamPlayer3D
 var _batida: AudioStreamPlayer3D
 var _estouro: AudioStreamPlayer3D
+var _assobio: AudioStreamPlayer3D
+var _escape: int = 0
+var _turbo: int = 0
+var _pipoca: bool = false
+var _estouros: int = 0
+var _ate_estouro: float = 0.0
 var _gas: float = 0.0
 var _marcha: int = 0
 var _cortava: bool = false
@@ -27,10 +35,7 @@ var _cortava: bool = false
 
 
 func _ready() -> void:
-	_giros = _moto.dados.camadas_som
-	for giro: int in _giros:
-		_carga.append(_tocador("%s_carga_%d" % [_moto.dados.id(), giro], true))
-		_solto.append(_tocador("%s_solto_%d" % [_moto.dados.id(), giro], true))
+	equipar()
 	_pneu = _tocador("pneu", true)
 	_terra = _tocador("terra", true)
 	_raspa = _tocador("raspa", true)
@@ -42,16 +47,79 @@ func _ready() -> void:
 	_moto.bateu.connect(_ao_bater)
 
 
+## Escolhe as gravações do motor montado e o que o escape faz com elas.
+func equipar() -> void:
+	for tocador: AudioStreamPlayer3D in _carga + _solto:
+		tocador.queue_free()
+	_carga.clear()
+	_solto.clear()
+	_escape = Oficina.opcao(_moto.pecas, "escape")
+	_giros = _moto.dados.camadas_som
+	for giro: int in _giros:
+		_carga.append(_tocador("%s_carga_%d" % [_moto.dados.id_motor(), giro], true))
+		_solto.append(_tocador("%s_solto_%d" % [_moto.dados.id_motor(), giro], true))
+	for tocador: AudioStreamPlayer3D in _carga + _solto:
+		tocador.bus = _canal(_escape)
+	_pipoca = Oficina.opcao(_moto.pecas, "pipoco") > 0
+	_turbo = Oficina.opcao(_moto.pecas, "turbo")
+	if _turbo > 0 and _assobio == null:
+		_assobio = _tocador("vento", true)
+	elif _assobio:
+		_volume(_assobio, 0.0)
+
+
+## Sem abafador o som ganha grave e rasga. Um canal por tipo de escape, dividido por todas as motos.
+static func _canal(escape: int) -> StringName:
+	if escape == 0:
+		return &"Master"
+	var nome: StringName = &"Aberto" if escape == 3 else &"Esportivo"
+	if AudioServer.get_bus_index(nome) < 0:
+		AudioServer.add_bus()
+		var qual: int = AudioServer.bus_count - 1
+		AudioServer.set_bus_name(qual, nome)
+		var rasga: AudioEffectDistortion = AudioEffectDistortion.new()
+		rasga.mode = AudioEffectDistortion.MODE_ATAN
+		rasga.drive = 0.35 if escape == 3 else 0.12
+		rasga.post_gain = -4.0 if escape == 3 else -1.0
+		var tom: AudioEffectEQ6 = AudioEffectEQ6.new()
+		var ganhos: PackedFloat32Array = PackedFloat32Array([2, 5, 4, 3, 5, 3] if escape == 3 else [1, 3, 2, 0, 2, 0])
+		for i: int in 6:
+			tom.set_band_gain_db(i, ganhos[i])
+		AudioServer.add_bus_effect(qual, tom)
+		AudioServer.add_bus_effect(qual, rasga)
+	return nome
+
+
+## Gasolina que sobra queima no cano quando se fecha o acelerador em giro alto.
+func _pipocar(trem: TremDeForca, delta: float) -> void:
+	if _gas > 0.5 and trem.rpm() > _moto.dados.corte_giro * 0.5:
+		_estouros = randi_range(3, 7)
+	elif _estouros > 0 and trem.gas < 0.1 and trem.ligado:
+		_ate_estouro -= delta
+		if _ate_estouro <= 0.0:
+			_estouros -= 1
+			_ate_estouro = randf_range(0.05, 0.2)
+			_estouro.pitch_scale = randf_range(0.75, 1.35)
+			_estouro.play()
+
+
 func _process(delta: float) -> void:
 	var trem: TremDeForca = _moto.trem
 	_gas = lerpf(_gas, trem.gas, 1.0 - exp(-SUAVIDADE * delta))
 	_misturar_motor(trem.rpm(), trem.ligado)
+	if _pipoca:
+		_pipocar(trem, delta)
+	if _turbo > 0:
+		var cheio: float = clampf(trem.rpm() / _moto.dados.corte_giro, 0.0, 1.0)
+		_volume(_assobio, _gas * cheio * cheio * 0.55)
+		_assobio.pitch_scale = 1.6 + cheio * (2.6 if _turbo == 1 else 1.8)
 
 	if trem.marcha != _marcha:
 		_marcha = trem.marcha
 		if not _moto.caido:
 			_troca.play()
 	if trem.cortando and not _cortava:
+		_estouro.pitch_scale = 1.0
 		_estouro.play()
 	_cortava = trem.cortando
 
@@ -84,7 +152,8 @@ func _misturar_motor(giro: float, ligado: bool) -> void:
 	if acima != abaixo:
 		mistura = (giro - _giros[abaixo]) / (_giros[acima] - _giros[abaixo])
 	# Desligando, o som some junto com o giro.
-	var geral: float = VOLUME_MOTOR if ligado else VOLUME_MOTOR * clampf(giro / _giros[0] - 0.3, 0.0, 0.5)
+	var cheio: float = VOLUME_MOTOR * VOLUME_ESCAPE[_escape]
+	var geral: float = cheio if ligado else cheio * clampf(giro / _giros[0] - 0.3, 0.0, 0.5)
 	for i: int in _giros.size():
 		var peso: float = 0.0
 		if i == abaixo:

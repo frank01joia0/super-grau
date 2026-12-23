@@ -307,6 +307,7 @@ def guidao(m, f, punho, subida, recuo_mesa=.0, semi=False):
 
 
 def espelhos(m, base, topo, formato=(.062, .04), quadrado=2.8, haste="PretoFosco"):
+    m.grupo("Retrovisor", pai="Direcao")
     base, topo = np.array(base), np.array(topo)
     m.torno([(.010, -.008), (.010, .008), (.0065, .014), (.0065, .018)], base, haste, 6, (0, 0, 1), espelho=True)
     m.tubo([base, base + [.012, -.002, (topo - base)[2] * .45], topo + [-.004, .010, -.012], topo + [.012, .014, .008]], .005, haste, 10, espelho=True)
@@ -318,6 +319,7 @@ def espelhos(m, base, topo, formato=(.062, .04), quadrado=2.8, haste="PretoFosco
         return np.stack([topo[0] + .035 + a * k * X, np.full(32, topo[1] + y), topo[2] + .02 + b * k * Z * (1 + .16 * X) + dz], 1)
     m.malha(m._grade(np.array([forma(.05, .040), forma(.35, .038), forma(.72, .029), forma(.93, .014), forma(1, .001), forma(1.0, -.007), forma(.96, -.0095), forma(.93, -.008)]), True), "PretoFosco", 40, True)
     m.malha(m._grade(np.array([forma(.93, -.0085), forma(.5, -.0088), forma(.02, -.009)]), True), "Espelho", 40, True)
+    m.grupo("Direcao")
 
 
 def pisca(m, onde, lado, comp=.055, pai=None):
@@ -444,7 +446,7 @@ def amortecedor(m, nome, topo, base, r=.022, material="Mola"):
 def motor_mono(m, y, z, inclina, escala=1, liquido=False, cor="MotorEscuro", tampas="Fundido", pedal=False):
     """Monocilíndrico. (y, z): eixo do virabrequim. Devolve a saída do escape e a admissão."""
     e = escala
-    m.grupo("Quadro")
+    m.grupo("Motor")
     # Carcaça: três volumes que se cruzam, como câmara do vira, câmbio e cárter.
     m.torno([(0, -.095 * e), (.075 * e, -.095 * e), (.09 * e, -.07 * e), (.092 * e, .07 * e), (.075 * e, .1 * e), (0, .1 * e)], (0, y, z), cor, 36)
     m.torno([(0, -.08 * e), (.07 * e, -.08 * e), (.082 * e, -.05 * e), (.082 * e, .06 * e), (.07 * e, .085 * e), (0, .085 * e)], (0, y - .125 * e, z + .012), cor, 32)
@@ -531,11 +533,13 @@ def motor_mono(m, y, z, inclina, escala=1, liquido=False, cor="MotorEscuro", tam
         m.torno([(.0225, -.004), (.0245, -.003), (.0245, .003), (.0225, .004)], q, "Aco", 18, v)
     mangueira(m, [c + [-.02, 0, .03], c + [-.05, .02, .07], c + [-.04, .03, .12]], .0035)
     m.quente.append((saida, .34))
+    m.grupo("Quadro")
     return saida, adm
 
 
 def ponteira(m, pontos, r, corpo="PretoFosco", bocal="Cromado", protetor=None, oval=1.0):
     """Silencioso ao longo de dois pontos, com cintas, tampa rebitada, bocal e protetor vazado."""
+    m.grupo("Ponteira")
     a, b = np.array(pontos[0], float), np.array(pontos[1], float)
     d = b - a
     L = np.linalg.norm(d)
@@ -561,11 +565,45 @@ def ponteira(m, pontos, r, corpo="PretoFosco", bocal="Cromado", protetor=None, o
                 m.caixa(a + d * L * k + n * (r + .0104), (.0016, .030, .007), "PretoFosco", .0006, (math.atan2(d[2], d[1]), 0, 0), seg=1)
         for k in (.17, .80):
             m.parafuso(a + d * L * k + fora * (r + .012), .0055, tuple(fora))
+    ponteiras_da_oficina(m, a, d, L, r)
+
+
+def ponteiras_da_oficina(m, a, d, L, r):
+    """As duas trocas da oficina, no mesmo encaixe: esportiva curta de carbono e só o cano. Nascem escondidas no jogo."""
+    C, r = max(L * .66, .24), max(r * .95, .042)
+    m.grupo("PonteiraEsportiva")
+    m.torno([(.022, -.055), (.026, -.045), (r * .70, .0), (r * .98, .035), (r, .045), (r, .05)], a, "Titanio", 40, d)
+    m.torno([(r, .048), (r, C - .05)], a, "PretoBrilho", 40, d)
+    m.torno([(r, C - .052), (r * 1.03, C - .048), (r * .97, C - .010), (r * .72, C), (r * .66, C - .002), (r * .60, C - .06), (0, C - .06)], a, "Titanio", 40, d)
+    m.torno([(r + .0002, .058), (r + .003, .060), (r + .003, .074), (r + .0002, .076)], a, "Aluminio", 40, d)
+    m.grupo("Cano")
+    p = [a - d * .055, a + d * .06, a + d * .17 + np.array([.004, 0, .004]), a + d * .27 + np.array([.012, 0, .020])]
+    m.tubo(p, .0215, "Aco", 24)
+    fim = np.array(p[-1]) - np.array(p[-2]); fim /= np.linalg.norm(fim)
+    m.torno([(.0215, -.012), (.0245, -.010), (.0245, .010), (.0225, .012), (.0185, .010), (.0180, -.06), (0, -.06)], p[-1], "Cromado", 28, fim)
+    m.torno([(.0215, .0), (.027, .002), (.027, .016), (.0215, .018)], a, "Aluminio", 24, d)
+    m.grupo("Quadro")
+
+
+def turbina(m, onde, lado=1):
+    """Turbo pendurado no coletor: caracol quente, caracol frio e a boca de admissão. Nasce escondido no jogo."""
+    m.grupo("Turbo")
+    o = np.array(onde, float)
+    for x, R, material in ((0, .040, "Fundido"), (.062 * lado, .046, "Aluminio")):
+        t = np.linspace(-.5, 2 * pi * .95, 26)
+        m.tubo([o + [x, R * cos(w), R * sen(w)] for w in t], .02, material, 16, False, raios=list(np.linspace(.010, .023, 26)))
+        fim = o + [x, R * cos(t[-1]), R * sen(t[-1])]
+        m.tubo([fim, fim + [0, .012, .035], fim + [0, .010, .075]], .022, material, 16)
+        m.torno([(0, -.014), (R, -.014), (R, .014), (0, .014)], o + [x, 0, 0], material, 28)
+    m.torno([(.022, .0), (.022, .062)], o, "Aco", 24, (lado, 0, 0))
+    m.torno([(.030, .075), (.032, .095), (.037, .105), (.034, .106), (.026, .085), (0, .080)], o, "Aluminio", 28, (lado, 0, 0))
+    m.torno([(0, .080), (.008, .082), (.005, .098), (0, .100)], o, "Aco", 16, (lado, 0, 0))
+    m.grupo("Quadro")
 
 
 def quatro_em_linha(m, y, z, inclina, larg=.40, tampa="Fundido", cor="MotorEscuro", altura=1.0):
     """Quatro cilindros. Devolve as quatro saídas de escape."""
-    m.grupo("Quadro")
+    m.grupo("Motor")
     l2 = larg / 2
     m.casco([(y - .27, [(0, z + .05), (.10, z + .05), (.13, z - .02), (.11, z - .09), (0, z - .09)]),
         (y - .17, [(0, z + .1), (.14, z + .1), (.17, z), (.14, z - .12), (0, z - .12)]),
@@ -624,6 +662,7 @@ def quatro_em_linha(m, y, z, inclina, larg=.40, tampa="Fundido", cor="MotorEscur
             m.torno([(0, .012), (.0058, .012), (.0058, .005)], p + [k * .027, 0, 0], "Aco", 6, v)
         mangueira(m, [c + u * .015, c + u * .03 - v * .02, c + u * .02 - v * .09], .0036)
         m.quente.append((p, .42))
+    m.grupo("Quadro")
     return saidas
 
 

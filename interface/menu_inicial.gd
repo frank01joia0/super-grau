@@ -4,6 +4,7 @@ extends CanvasLayer
 signal escolheu(modo: Modos.Modo)
 signal multiplayer_pedido
 signal opcoes_pedidas
+signal oficina_pedida
 
 const DESCRICOES: Dictionary[Modos.Modo, String] = {
 	Modos.Modo.LIVRE: "Ande por Serra Clara sem pressa.",
@@ -33,13 +34,21 @@ func _ready() -> void:
 	(%Multiplayer as Button).mouse_entered.connect((%Multiplayer as Button).grab_focus)
 	(%Multiplayer as Button).focus_entered.connect(func() -> void: _descricao.text = "De 2 a 8 jogadores, no mesmo Wi-Fi ou pela internet.")
 	(%Opcoes as Button).pressed.connect(opcoes_pedidas.emit)
+	(%Oficina as Button).pressed.connect(oficina_pedida.emit)
 	(%Sair as Button).pressed.connect(get_tree().quit)
 	(%Anterior as Button).pressed.connect(Controles.proxima_moto.bind(-1))
 	(%Proxima as Button).pressed.connect(Controles.proxima_moto)
-	var dados: DadosMoto = Catalogo.dados(Controles.moto)
 	_mostrar_cores()
 	Controles.cor_alterada.connect(_mostrar_cores)
 	(%NomeMoto as Label).text = Catalogo.nome(Controles.moto)
+	Controles.pecas_alteradas.connect(_mostrar_ficha)
+	_mostrar_ficha()
+
+
+func _mostrar_ficha() -> void:
+	for velha: Node in %Ficha.get_children():
+		velha.queue_free()
+	var dados: DadosMoto = Oficina.montar(Controles.moto, Controles.pecas.get(Controles.moto, {}))
 	for item: Array in [[roundi(dados.potencia_cv()), "cv"], [roundi(dados.massa_moto), "kg"], [dados.relacoes.size(), "marchas"]]:
 		_medida(str(item[0]), item[1])
 

@@ -10,7 +10,11 @@ static var _cidade: Cidade
 
 ## Roda antes do _ready da moto, que monta física, visual e som a partir dos dados.
 func _enter_tree() -> void:
-	($Moto as Moto).dados = Catalogo.dados(_moto_do_modo())
+	var id: String = _moto_do_modo()
+	# O tutorial ensina na moto original.
+	if id == Controles.moto and (Partida.no_menu or Partida.modo != Modos.Modo.TUTORIAL):
+		($Moto as Moto).pecas = Controles.pecas.get(id, {})
+	($Moto as Moto).dados = Oficina.montar(id, ($Moto as Moto).pecas)
 	_pintar()
 	if not is_instance_valid(_cidade) or _cidade.is_inside_tree():
 		_cidade = Cidade.new()
@@ -20,6 +24,7 @@ func _enter_tree() -> void:
 
 func _ready() -> void:
 	Controles.cor_alterada.connect(_pintar)
+	Controles.pecas_alteradas.connect(func() -> void: _moto.equipar(Controles.pecas.get(Controles.moto, {})))
 	Controles.video_alterado.connect(_aplicar_video)
 	_aplicar_video()
 	$MenuPausa.teclas_alteradas.connect($Hud.atualizar_ajuda)
@@ -37,6 +42,10 @@ func _ready() -> void:
 		$MenuInicial.hide()
 		$MenuRede.abrir())
 	$MenuRede.fechou.connect(_mostrar_menu)
+	$MenuInicial.oficina_pedida.connect(func() -> void:
+		$MenuInicial.hide()
+		$MenuOficina.abrir())
+	$MenuOficina.fechou.connect(_mostrar_menu)
 	$MenuInicial.opcoes_pedidas.connect(func() -> void:
 		$MenuInicial.hide()
 		$MenuPausa.abrir_opcoes())
@@ -50,7 +59,7 @@ func _ready() -> void:
 	_partida.comecou.connect(func() -> void:
 		$MenuInicial.hide()
 		# O tutorial é em uma moto fixa.
-		if _moto.dados.id() != _moto_do_modo():
+		if _moto.dados.id() != _moto_do_modo() or (Partida.modo == Modos.Modo.TUTORIAL and not _moto.pecas.is_empty()):
 			_recarregar())
 	Rede.corrigido.connect(func(onde: Vector3, rumo: float) -> void:
 		_moto.reposicionar(Transform3D(Basis(Vector3.UP, rumo), onde + Vector3.UP * 0.05)))

@@ -86,6 +86,11 @@ Teclado / controle / toque ─► jogo.gd ─► Moto (RigidBody3D) ─► visua
 - **Vídeo compatível** grava `user://motor.cfg`, que o Godot lê antes de abrir (`project_settings_override`).
 - **Conexão perdida:** o cliente conta 10 s sem chegar nada. O prazo do ENet sozinho não basta: ele só confere ao
   reenviar, e com ping alto a queda passava de 15 s sem ser notada.
+- **Oficina** (`motos/oficina.gd`): as peças são uma tabela, e `montar` devolve uma cópia de `DadosMoto` já mudada; a física
+  não sabe que existe oficina. Tudo cabe em um número (`fechar` / `abrir`), que viaja junto com a cor. O servidor
+  calcula a velocidade máxima da moto montada. As peças que aparecem já estão no modelo, escondidas; o motor trocado vem
+  do modelo da outra moto. A partir de 16 m a moto aparece com as peças originais.
+- **Rolo** (`motos/rolo.gd`): empurra um rolo pesado com o mesmo `TremDeForca` da pista e desconta o que só gira motor e roda.
 - **Painel da moto:** `PainelReal` é uma tela 2D (`SubViewport`) colada no marco `Tela` do modelo; a carcaça vem de
   `visor`, em `ferramentas/pecas_moto.py`, com as mesmas medidas. É redesenhado a cada quadro só em primeira pessoa;
   fora dela, umas 7 vezes por segundo e só de perto. O tanque é encenação: sai do hodômetro e nunca para a moto.

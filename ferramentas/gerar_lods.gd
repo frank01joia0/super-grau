@@ -13,6 +13,8 @@ const VIVAS_LONGE: Array[String] = ["Pintura", "Farol", "Lanterna"]
 ## Partes que se movem na média distância.
 const PARTES: Array[String] = ["RodaDianteira", "Direcao", "RodaTraseira"]
 const FOTO: int = 512
+## Peças da oficina, que não vêm na moto original.
+const DA_OFICINA: Array[String] = ["PonteiraEsportiva", "Cano", "Turbo"]
 
 var _imagens: Dictionary[Texture2D, Image] = {}
 
@@ -42,6 +44,8 @@ func _moto(id: String) -> void:
 	var tudo: Dictionary[String, Monte] = {}
 	var partes: Dictionary[String, Dictionary] = {}
 	for malha: MeshInstance3D in _malhas(modelo):
+		if String(malha.name) in DA_OFICINA:
+			continue
 		_juntar(tudo, malha, _ate(malha, modelo), VIVAS_LONGE)
 		var parte: Node = malha
 		while parte != modelo and String(parte.name) not in PARTES:

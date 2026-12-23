@@ -3,7 +3,7 @@ extends RefCounted
 ## O servidor do jogo, sem a parte de transporte: salas, vagas, validação e pontos.
 ## Roda no celular que criou a sala ou no servidor dedicado. Tudo que chega aqui é suspeito.
 
-const VERSAO: int = 4
+const VERSAO: int = 5
 const VAGAS: int = 8
 const SALAS_MAX: int = 200
 ## Sem letras e números que se confundem ao ditar.
@@ -35,7 +35,9 @@ class Jogador:
 	var ficha: String
 	var nome: String
 	var moto: String
+	## Cor e peças: Controles.pintura.
 	var cor: int = 0
+	var maxima: float = 0.0
 	var conectado: bool = true
 	var caiu_em: int = 0
 	var pontuacao: Pontuacao = Pontuacao.new()
@@ -147,7 +149,8 @@ func entrar(peer: int, versao: int, criar: bool, codigo: String, nome: String, m
 	jogador.conectado = true
 	jogador.nome = limpar_nome(nome)
 	jogador.moto = moto
-	jogador.cor = _cor_valida(cor)
+	jogador.cor = cor_valida(cor)
+	jogador.maxima = velocidade_max(moto, jogador.cor)
 	_de[peer] = jogador
 	enviar.call(peer, &"cli_entrou", [sala.codigo, jogador.vaga, jogador.ficha])
 	_publicar(sala)
@@ -177,7 +180,8 @@ func caiu(peer: int) -> void:
 func mudar_moto(peer: int, moto: String, cor: int) -> void:
 	var jogador: Jogador = _de.get(peer)
 	if jogador and _pode(peer) and moto in Catalogo.ids():
-		jogador.cor = _cor_valida(cor)
+		jogador.cor = cor_valida(cor)
+		jogador.maxima = velocidade_max(moto, jogador.cor)
 		if moto == jogador.moto:
 			_publicar(jogador.sala)
 			return
@@ -273,8 +277,8 @@ func passar() -> void:
 
 
 ## Maior velocidade (m/s) que a moto alcança: a do corte de giro na última marcha, com folga para descida.
-static func velocidade_max(moto: String) -> float:
-	var d: DadosMoto = Catalogo.dados(moto)
+static func velocidade_max(moto: String, pintura: int = 0) -> float:
+	var d: DadosMoto = Oficina.montar(moto, Oficina.abrir(moto, pintura / Controles.CORES_NA_REDE))
 	var reducao: float = d.relacoes[d.relacoes.size() - 1] * d.reducao_primaria * d.reducao_final
 	return d.corte_giro * TremDeForca.RPM / reducao * d.raio_traseiro * 1.15 + 3.0
 
@@ -290,8 +294,8 @@ static func limpar_nome(nome: String) -> String:
 	return limpo if limpo != "" else "Piloto"
 
 
-static func _cor_valida(cor: int) -> int:
-	return cor if cor in range(Catalogo.CORES.size()) else 0
+static func cor_valida(cor: int) -> int:
+	return cor if cor >= 0 and cor % Controles.CORES_NA_REDE < Catalogo.CORES.size() else 0
 
 
 func _possivel(jogador: Jogador, e: EstadoMoto, agora: int) -> bool:
@@ -299,7 +303,7 @@ func _possivel(jogador: Jogador, e: EstadoMoto, agora: int) -> bool:
 	jogador.relogio = minf(jogador.relogio, float(e.ms - agora))
 	if e.ms - agora - jogador.relogio > RELOGIO_MAX:
 		return false
-	var maxima: float = velocidade_max(jogador.moto)
+	var maxima: float = jogador.maxima
 	if e.velocidade.length() > maxima or e.posicao.y > ALTURA_MAX or e.posicao.y < QUEDA_MAX:
 		return false
 	# Ninguém sai da largada antes do sinal verde.

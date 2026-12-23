@@ -66,7 +66,8 @@ func _mover(remota: Remota, delta: float, pulei: bool) -> void:
 func _atualizar() -> void:
 	for vaga: int in remotas.keys():
 		var j: Dictionary = Rede.jogadores.get(vaga, {})
-		if j.is_empty() or not j["conectado"] or not Rede.andando or j["moto"] != remotas[vaga].moto.dados.id():
+		if j.is_empty() or not j["conectado"] or not Rede.andando or j["moto"] != remotas[vaga].moto.dados.id() \
+				or Oficina.abrir(j["moto"], int(j["cor"]) / Controles.CORES_NA_REDE) != remotas[vaga].moto.pecas:
 			remotas[vaga].moto.queue_free()
 			remotas.erase(vaga)
 	if not Rede.andando:
@@ -76,16 +77,18 @@ func _atualizar() -> void:
 		if vaga == Rede.vaga or not j["conectado"]:
 			continue
 		if vaga not in remotas:
-			remotas[vaga] = _criar(j["moto"])
+			remotas[vaga] = _criar(j["moto"], int(j["cor"]) / Controles.CORES_NA_REDE)
 		remotas[vaga].nome.text = j["nome"]
-		if remotas[vaga].moto.cor != j["cor"]:
-			remotas[vaga].moto.cor = j["cor"]
+		var cor: int = int(j["cor"]) % Controles.CORES_NA_REDE
+		if remotas[vaga].moto.cor != cor:
+			remotas[vaga].moto.cor = cor
 
 
-func _criar(id: String) -> Remota:
+func _criar(id: String, pecas: int) -> Remota:
 	var remota: Remota = Remota.new()
 	remota.moto = CENA_MOTO.instantiate() as Moto
-	remota.moto.dados = Catalogo.dados(id)
+	remota.moto.pecas = Oficina.abrir(id, pecas)
+	remota.moto.dados = Oficina.montar(id, remota.moto.pecas)
 	remota.moto.remota = true
 	remota.moto.visible = false
 	add_child(remota.moto)

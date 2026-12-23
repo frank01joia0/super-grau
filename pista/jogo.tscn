@@ -15,6 +15,7 @@
 [ext_resource type="Script" path="res://interface/painel_moto.gd" id="13"]
 
 [ext_resource type="Script" path="res://interface/minimapa.gd" id="14"]
+[ext_resource type="Script" path="res://interface/menu_oficina.gd" id="15"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ceu_mat"]
 sky_top_color = Color(0.2, 0.42, 0.75, 1)
@@ -155,15 +156,19 @@ remotas = NodePath("../../Remotas")
 
 [node name="Toque" type="Control" parent="CamadaToque" node_paths=PackedStringArray("moto", "menus")]
 script = ExtResource("8")
-menus = [NodePath("../../MenuPausa"), NodePath("../../MenuRede"), NodePath("../../MenuInicial"), NodePath("../../Resultado")]
+menus = [NodePath("../../MenuPausa"), NodePath("../../MenuRede"), NodePath("../../MenuInicial"), NodePath("../../Resultado"), NodePath("../../MenuOficina")]
 moto = NodePath("../../Moto")
+
+[node name="MenuOficina" type="CanvasLayer" parent="." node_paths=PackedStringArray("moto")]
+script = ExtResource("15")
+moto = NodePath("../Moto")
 
 [node name="MenuPausa" type="CanvasLayer" parent="." node_paths=PackedStringArray("toque", "outros")]
 process_mode = 3
 layer = 2
 script = ExtResource("6")
 toque = NodePath("../CamadaToque/Toque")
-outros = [NodePath("../MenuRede"), NodePath("../MenuInicial")]
+outros = [NodePath("../MenuRede"), NodePath("../MenuInicial"), NodePath("../MenuOficina")]
 
 [node name="Fundo" type="ColorRect" parent="MenuPausa"]
 color = Color(0.04, 0.05, 0.07, 0.86)

@@ -141,6 +141,12 @@ theme_override_font_sizes/font_size = 38
 tooltip_text = "Próxima moto"
 text = "›"
 
+[node name="Oficina" type="Button" parent="Garagem/Coluna"]
+unique_name_in_owner = true
+theme_type_variation = &"BotaoPrincipal"
+custom_minimum_size = Vector2(0, 56)
+text = "Oficina"
+
 [node name="Ficha" type="HBoxContainer" parent="Garagem/Coluna"]
 unique_name_in_owner = true
 theme_override_constants/separation = 8

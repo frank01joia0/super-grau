@@ -83,9 +83,22 @@ extends Resource
 @export var carenagem: bool
 
 
-## Nome do arquivo, usado para achar os sons e o nome da moto.
+## Quanto a oficina baixou a moto em relação às rodas (m).
+@export var rebaixo: float = 0.0
+
+## Preenchidos por Oficina.montar: a moto de onde a ficha saiu e a dona do motor.
+var origem: String = ""
+var motor: String = ""
+
+
+## Nome do arquivo, usado para achar o modelo e o nome da moto.
 func id() -> String:
-	return resource_path.get_file().get_basename()
+	return origem if origem != "" else resource_path.get_file().get_basename()
+
+
+## De quem é o motor, para achar os sons.
+func id_motor() -> String:
+	return motor if motor != "" else id()
 
 
 ## Mesa do garfo, onde fica o guidão, no espaço da moto.

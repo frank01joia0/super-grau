@@ -11,11 +11,14 @@ Jogo de moto brasileiro, 3D e multiplayer, para Android, Windows e Linux. Feito 
 | | |
 |---|---|
 | ![Entregas](docs/telas/entregas.png) | ![Rodovia em volta do mapa](docs/telas/rodovia.png) |
+| ![Oficina com o rolo](docs/telas/oficina.png) | ![Primeira pessoa](docs/telas/painel.png) |
 
 - Física própria de embreagem, grau e RL, com quatro motos e três níveis de ajuda. O peso de cada moto aparece ao deitar, ao empurrar e no tombo.
 - Cidade brasileira com avenida, estrada de terra, área de manobras e uma rodovia em volta.
 - Primeira pessoa com o painel de cada moto funcionando como o de verdade: velocidade, giro, marcha, setas, relógio,
   hodômetro e combustível. O piloto torce o acelerador, puxa as manetes e usa os pedais.
+- Oficina com troca de motor, turbo, escapamento (até só o cano), remap, relação, suspensão, pneus, neon e um rolo que
+  mede a potência na roda.
 - Botões que fazem grau e RL sozinhos, raspadão com faísca e ré com os pés.
 - Borrachão, zerinho e manobras com o corpo: sem a mão, pé no chão e perna cruzada.
 - Entregas pela cidade, com prazo, dinheiro e gorjeta, e um minimapa.
@@ -132,6 +135,20 @@ Nos dois, segurar a embreagem com gás e soltar dá o tranco que levanta a frent
 Medidas do teste automático, com câmbio automático. A velocidade de cada uma se
 acerta em `impulso`, no arquivo `.tres` dela em `motos/`. A cor é escolhida no menu inicial, por moto, e os
 outros a veem na sala. Os nomes são fictícios e ficam em [motos/nomes.cfg](motos/nomes.cfg).
+
+## Oficina
+
+No menu inicial, em *Oficina*. As peças são de graça, ficam salvas por moto e os outros as veem na sala.
+
+- **Motor:** troca pelo de outra moto, com câmbio e escape; kit de cilindrada, comando, turbo, filtro e escapamento
+  (ponteira esportiva, completo de titânio ou só o cano).
+- **Remap:** mistura em baixa, média e alta, corte de giro e pipoco. Cada motor tem um ponto certo, que sobe com filtro,
+  comando e escape mais abertos. Passando dele, a moto perde força.
+- **Ciclística:** relação, quickshifter, embreagem deslizante, freios, suspensão, pneus e alívio de peso.
+- **Visual:** retrovisores, cor das rodas, farol e neon.
+- **Rolo:** puxa a moto até o corte e desenha potência e torque, com a puxada anterior apagada atrás.
+
+O tutorial usa sempre a moto original. Os recordes valem para a moto como ela estiver.
 
 ## Multiplayer
 
