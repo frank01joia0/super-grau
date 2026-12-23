@@ -6,8 +6,13 @@ const PASTA: String = "res://modelos/"
 const ELOS_POR_VOLTA: float = 22.0
 const MANETE: float = 0.32
 const PEDAL: float = 0.18
-## Inclinação dos relógios em relação ao chão, igual à do modelo.
-const EIXO_PONTEIRO: Vector3 = Vector3(0, 0.7317, 0.6816)
+## Quanto a manopla do acelerador gira (rad), e em torno de que eixo: o da barra, do lado direito.
+const GIRO_GAS: float = 0.8
+const EIXO_GAS: Vector3 = Vector3(0.9736, -0.0899, 0.2097)
+## Segundos entre um desenho do painel e o próximo quando não se está olhando de perto para ele.
+const PAINEL_DE_LONGE: float = 0.15
+## Para onde o painel olha, igual ao do modelo.
+const FRENTE_PAINEL: Vector3 = Vector3(0, 0.7317, 0.6816)
 ## Distâncias (m) em que entram os modelos simples: o de poucas peças e o de uma só.
 const MEDIA: float = 16.0
 const LONGE: float = 45.0
@@ -22,10 +27,17 @@ var _pecas: Dictionary[String, Node3D] = {}
 var _materiais: Dictionary[String, StandardMaterial3D] = {}
 ## Por amortecedor: a peça, o apoio na balança e o vetor entre eles em repouso.
 var _amortecedores: Array[Array] = []
-var _tela: Label3D
+var painel: PainelReal
+## O que o piloto está fazendo com as mãos e os pés, de 0 a 1; o câmbio é 1 subindo e -1 descendo.
+var gas: float = 0.0
+var freio: float = 0.0
+var embreagem: float = 0.0
+var pedal_freio: float = 0.0
+var _tela: SubViewport
+var _tela_ha: float = 0.0
 var _logos: Array[Label3D] = []
 var _marcha: int = 0
-var _toque_cambio: float = 0.0
+var toque_cambio: float = 0.0
 var _descanso_balanca: float
 
 @onready var _moto: Moto = get_parent() as Moto
@@ -58,16 +70,89 @@ func _ready() -> void:
 		_materiais[nome].clearcoat_roughness = 0.08
 	pintar()
 	_texto(_pecas["Placa"], PLACA, 0.036, Color(0.05, 0.05, 0.08)).rotation.x = -0.25
-	_tela = _texto(_pecas["Tela"], "", 0.03, Color(0.75, 0.92, 1.0))
-	_tela.quaternion = Quaternion(Vector3.BACK, EIXO_PONTEIRO)
-	if "PonteiroGiro" in _pecas:
-		_tela.pixel_size *= 0.5
+	_criar_painel()
 	_materiais["Farol"].emission_enabled = true
 	_materiais["Farol"].emission = Color(1, 0.95, 0.82)
 	_materiais["Lanterna"].emission_enabled = true
 	_materiais["Lanterna"].emission = Color(1, 0.03, 0.02)
 	for nome: String in ["PiscaE", "PiscaD"]:
 		_materiais[nome].emission = Color(1, 0.45, 0.02)
+
+
+## O mostrador é uma tela 2D colada no modelo; só é redesenhada quando alguém pode ver.
+func _criar_painel() -> void:
+	painel = PainelReal.new()
+	painel.moto = _moto
+	_tela = SubViewport.new()
+	_tela.disable_3d = true
+	_tela.transparent_bg = true
+	_tela.msaa_2d = Viewport.MSAA_4X
+	_tela.size = Vector2i(PainelReal.TAMANHO[_moto.dados.id()] * PainelReal.PX)
+	_tela.render_target_update_mode = SubViewport.UPDATE_ONCE
+	_tela.add_child(painel)
+	add_child(_tela)
+	var material: StandardMaterial3D = StandardMaterial3D.new()
+	material.albedo_texture = _tela.get_texture()
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	material.emission_enabled = true
+	material.emission_texture = _tela.get_texture()
+	material.emission_energy_multiplier = 0.55
+	material.roughness = 0.9
+	material.metallic_specular = 0.1
+	var folha: QuadMesh = QuadMesh.new()
+	folha.size = PainelReal.TAMANHO[_moto.dados.id()] / 1000.0
+	folha.material = material
+	var no: MeshInstance3D = MeshInstance3D.new()
+	no.mesh = folha
+	no.quaternion = Quaternion(Vector3.BACK, FRENTE_PAINEL)
+	no.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	Qualidade.alcance(no, 0.0, MEDIA)
+	_pecas["Tela"].add_child(no)
+
+
+func _atualizar_painel(delta: float) -> void:
+	painel.avancar(delta)
+	_tela_ha += delta
+	var camera: Camera3D = get_viewport().get_camera_3d()
+	if camera == null or camera.global_position.distance_squared_to(global_position) > MEDIA * MEDIA:
+		return
+	var de_perto: bool = not _moto.remota and not Partida.no_menu and Controles.vista == Controles.Vista.OLHOS
+	if de_perto or _tela_ha > PAINEL_DE_LONGE:
+		_tela_ha = 0.0
+		painel.queue_redraw()
+		_tela.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
+## Mão e pé levam um instante para chegar, mesmo quando o comando vem de um botão.
+func _mover_comandos(delta: float) -> void:
+	var trem: TremDeForca = _moto.trem
+	gas = move_toward(gas, trem.gas, delta * 7.0)
+	freio = move_toward(freio, _moto.freio_dianteiro, delta * 9.0)
+	pedal_freio = move_toward(pedal_freio, _moto.freio_traseiro, delta * 9.0)
+	if trem.marcha != _marcha:
+		toque_cambio = signf(trem.marcha - _marcha)
+		_marcha = trem.marcha
+	toque_cambio = move_toward(toque_cambio, 0.0, delta * 4.0)
+	# No câmbio automático ninguém aperta a manete, mas o piloto tem de apertar: na troca e parado engatado.
+	var apertada: float = trem.manete
+	if trem.marcha > 0 and not _moto.caido:
+		if absf(toque_cambio) > 0.35:
+			apertada = 1.0
+		elif absf(_moto.velocidade()) < 4.0:
+			apertada = maxf(apertada, 1.0 - gas * 2.0 if _moto.remota else 1.0 - trem.acoplamento)
+	embreagem = move_toward(embreagem, apertada, delta * 9.0)
+
+	_pecas["Acelerador"].basis = Basis(EIXO_GAS, gas * GIRO_GAS)
+	_pecas["ManeteFreio"].rotation.y = -freio * MANETE
+	_pecas["ManeteEmbreagem"].rotation.y = embreagem * MANETE
+	_pecas["PedalFreio"].rotation.x = -pedal_freio * PEDAL
+	_pecas["PedalCambio"].rotation.x = sin(toque_cambio * PI) * PEDAL
+
+
+## Ponto da manete, no espaço da moto: 0 perto do punho, 1 na ponta.
+func manete(lado: String, quanto: float) -> Vector3:
+	var nome: String = "ManeteEmbreagem" if lado == "l" else "ManeteFreio"
+	return ponto(nome + "Dentro").lerp(ponto(nome + "Fora"), quanto)
 
 
 ## Peça que as motos de grau usam para apoiar a rabeta sem quebrar a lanterna.
@@ -158,23 +243,8 @@ func _physics_process(delta: float) -> void:
 			* direcao * Basis.from_scale(Vector3(1, estica, 1)) * direcao.inverse()
 	_materiais["Corrente"].uv1_offset.x = tras.giro / TAU * ELOS_POR_VOLTA
 
-	_pecas["ManeteFreio"].rotation.y = -_moto.freio_dianteiro * MANETE
-	_pecas["ManeteEmbreagem"].rotation.y = trem.manete * MANETE
-	_pecas["PedalFreio"].rotation.x = -_moto.freio_traseiro * PEDAL
-	if trem.marcha != _marcha:
-		_toque_cambio = signf(trem.marcha - _marcha)
-		_marcha = trem.marcha
-	_toque_cambio = move_toward(_toque_cambio, 0.0, delta * 6.0)
-	_pecas["PedalCambio"].rotation.x = _toque_cambio * PEDAL
-
-	var km_h: float = absf(_moto.velocidade()) * 3.6
-	var marcha: String = "N" if trem.marcha == 0 else str(trem.marcha)
-	if "PonteiroGiro" in _pecas:
-		_apontar(_pecas["PonteiroGiro"], trem.rpm() / 12000.0)
-		_apontar(_pecas["PonteiroVelocidade"], km_h / 160.0)
-		_tela.text = marcha
-	else:
-		_tela.text = "%d\n%s   %.1f" % [km_h, marcha, trem.rpm() / 1000.0]
+	_mover_comandos(delta)
+	_atualizar_painel(delta)
 	_materiais["Farol"].emission_energy_multiplier = 2.5 if trem.ligado else 0.0
 	var freando: bool = maxf(_moto.freio_dianteiro, _moto.freio_traseiro) > 0.05
 	_materiais["Lanterna"].emission_energy_multiplier = 4.0 if freando else 0.6
@@ -194,11 +264,6 @@ func _angulo_balanca(cubo: Vector3) -> float:
 
 func _ate(de: Node3D, ate: Node3D) -> Vector3:
 	return to_local(ate.global_position) - to_local(de.global_position)
-
-
-## `quanto`: 0 no começo da escala, 1 no fim.
-func _apontar(ponteiro: Node3D, quanto: float) -> void:
-	ponteiro.basis = Basis(EIXO_PONTEIRO, deg_to_rad(135.0 - 270.0 * clampf(quanto, 0.0, 1.0)))
 
 
 ## Cada moto precisa de materiais próprios: a cor e as luzes mudam.

@@ -86,6 +86,12 @@ Teclado / controle / toque ─► jogo.gd ─► Moto (RigidBody3D) ─► visua
 - **Vídeo compatível** grava `user://motor.cfg`, que o Godot lê antes de abrir (`project_settings_override`).
 - **Conexão perdida:** o cliente conta 10 s sem chegar nada. O prazo do ENet sozinho não basta: ele só confere ao
   reenviar, e com ping alto a queda passava de 15 s sem ser notada.
+- **Painel da moto:** `PainelReal` é uma tela 2D (`SubViewport`) colada no marco `Tela` do modelo; a carcaça vem de
+  `visor`, em `ferramentas/pecas_moto.py`, com as mesmas medidas. É redesenhado a cada quadro só em primeira pessoa;
+  fora dela, umas 7 vezes por segundo e só de perto. O tanque é encenação: sai do hodômetro e nunca para a moto.
+- **Mãos e pés:** `VisualMoto` guarda o que o piloto está apertando e `Piloto` segue isso. No câmbio automático a manete
+  da embreagem aparece apertada na troca e parado engatado, embora ninguém a aperte. Nada disso vai pela rede: as motos
+  dos outros são animadas pelo estado que já chegava.
 - **Exportação:** incluir `*.cfg` no filtro, senão `motos/nomes.cfg` fica de fora. `CREDITS.md` vai junto porque a tela
   de créditos o mostra com a licença do Godot, que precisa acompanhar o jogo.
 

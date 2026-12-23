@@ -8,6 +8,11 @@ const COLUNA: Array[String] = ["pelvis", "spine_01", "spine_02", "spine_03", "ne
 ## Quanto da inclinação do tronco cada osso da coluna recebe.
 const CURVA_COLUNA: Array[float] = [0.45, 0.75, 1.05, 1.25, 0.8]
 const DEDOS: Array[String] = ["index", "middle", "ring", "pinky"]
+## Estes dois saem da manopla e puxam a manete.
+const DEDOS_MANETE: Array[String] = ["index", "middle"]
+## Quanto o polegar anda para apertar um botão do punho (rad), e por quanto tempo (s).
+const POLEGAR: float = 0.5
+const TOQUE_POLEGAR: float = 0.35
 ## Do osso, até o osso, raio, massa, peça onde se prende e abertura da junta em graus.
 const PECAS: Array[Array] = [
 	["pelvis", "neck_01", 0.14, 35.0, -1, 0.0],
@@ -42,6 +47,11 @@ var _curva: float = 0.0
 ## Quanto de cada Moto.Pose o corpo já mostra.
 var _poses: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var _cima: Vector3 = Vector3.UP
+## Dedos fechados na manopla, por osso; quanto os da manete já chegaram nela; e o toque do polegar.
+var _fechada: Dictionary[String, Quaternion] = {}
+var _na_manete: Dictionary[String, float] = { "l": 0.0, "r": 0.0 }
+var _polegar: Dictionary[String, float] = { "l": 0.0, "r": 0.0 }
+var _seta: int = 0
 var _ragdoll: Node3D
 var _corpos: Array[RigidBody3D] = []
 var _encaixes: Array[Transform3D] = []
@@ -116,6 +126,7 @@ func _physics_process(delta: float) -> void:
 		_tronco(falta * 2.2)
 	for lado: String in ["l", "r"]:
 		_braco(lado)
+		_dedos(lado, delta)
 		_perna(lado)
 
 
@@ -132,7 +143,9 @@ func _tronco(extra: float) -> void:
 	_por("head", "neck_01", Basis(Vector3.UP, _curva * 0.5 - _moto.esterco * 0.6) * Basis(Vector3.BACK, -_curva * 0.6)
 		* Basis(Vector3.RIGHT, -0.12 - maxf(dados.postura, 0.0) * 0.2))
 	if sem_cabeca:
-		_esqueleto.set_bone_pose_scale(_ossos["head"], Vector3.ONE * 0.001)
+		# O pescoço some junto, recolhido para dentro da gola, senão tapa o painel.
+		_esqueleto.set_bone_pose_scale(_ossos["neck_01"], Vector3.ONE * 0.001)
+		_esqueleto.set_bone_pose_position(_ossos["neck_01"], _esqueleto.get_bone_rest(_ossos["neck_01"]).origin * 0.4)
 
 
 ## No espaço da moto.
@@ -145,7 +158,13 @@ func _frente_da_mao(s: float) -> Vector3:
 
 
 func _pulso(lado: String) -> Vector3:
-	return _visual.ponto("PunhoE" if lado == "l" else "PunhoD") - _frente_da_mao(-1.0 if lado == "l" else 1.0) * 0.085 + Vector3.UP * 0.028
+	return _visual.ponto("PunhoE" if lado == "l" else "PunhoD") \
+		+ _torcida(lado) * (Vector3.UP * 0.028 - _frente_da_mao(-1.0 if lado == "l" else 1.0) * 0.085)
+
+
+## A mão direita gira junto com a manopla.
+func _torcida(lado: String) -> Basis:
+	return Basis(VisualMoto.EIXO_GAS, _visual.gas * VisualMoto.GIRO_GAS) if lado == "r" else Basis.IDENTITY
 
 
 ## Quanto o braço esticado não alcança, em metros.
@@ -159,7 +178,7 @@ func _falta_braco(lado: String) -> float:
 func _braco(lado: String) -> void:
 	var s: float = -1.0 if lado == "l" else 1.0
 	_por("clavicle_" + lado, "spine_03", _giro["spine_03"])
-	var frente: Vector3 = _frente_da_mao(s)
+	var frente: Vector3 = _torcida(lado) * _frente_da_mao(s)
 	var fora: Vector3 = Vector3(s, -0.12, 0.12)
 	var pulso: Vector3 = _pulso(lado)
 	if lado == "l" and _poses[Moto.Pose.SEM_MAO] > 0.0:
@@ -199,7 +218,12 @@ func _perna(lado: String) -> void:
 		var cruza: float = smoothstep(0.0, 1.0, _poses[Moto.Pose.PERNA_CRUZADA])
 		apoio = apoio.lerp(Vector3(-0.34, _moto.dados.altura_banco + 0.3, -0.2), cruza) + Vector3(0.1, 0.25, 0) * sin(cruza * PI)
 		joelho = joelho.lerp(Vector3(0.5, 1.0, -0.3), cruza)
-	var pisada: float = _moto.freio_traseiro * 0.14 if lado == "r" else 0.0
+	var pisada: float = _visual.pedal_freio * 0.24
+	if lado == "l":
+		# Para subir a marcha a ponta do pé passa por baixo do pedal e levanta; para descer, pisa.
+		var toque: float = sin(absf(_visual.toque_cambio) * PI) * (1.0 - descido)
+		apoio += Vector3(-0.012, -0.03, 0) * toque if _visual.toque_cambio > 0.0 else Vector3.ZERO
+		pisada = -signf(_visual.toque_cambio) * toque * 0.3
 	_membro("thigh_" + lado, "calf_" + lado, "foot_" + lado, "pelvis", apoio, joelho, Basis(Vector3.RIGHT, giro - pisada))
 
 
@@ -256,8 +280,57 @@ func _fechar_mao(lado: String) -> void:
 			var nome: String = "%s_%02d_%s" % [dedo, i + 1, lado]
 			var angulo: float = (0.25 + 0.3 * i) if dedo == "thumb" else (0.75 + 1.05 * i)
 			var agora: Basis = Basis(eixo, angulo) * _repouso[nome].basis.orthonormalized()
-			_esqueleto.set_bone_pose_rotation(_ossos[nome], (antes.inverse() * agora).get_rotation_quaternion())
+			_fechada[nome] = (antes.inverse() * agora).get_rotation_quaternion()
+			_esqueleto.set_bone_pose_rotation(_ossos[nome], _fechada[nome])
 			antes = agora
+
+
+## Dois dedos vão à manete quando ela é usada e puxam junto com ela; o polegar aperta seta e partida.
+func _dedos(lado: String, delta: float) -> void:
+	var puxando: float = _visual.embreagem if lado == "l" else _visual.freio
+	var solta: bool = lado == "l" and _poses[Moto.Pose.SEM_MAO] > 0.0
+	var antes: float = _na_manete[lado]
+	_na_manete[lado] = move_toward(antes, 1.0 if puxando > 0.01 and not solta else 0.0, delta * (12.0 if puxando > 0.01 else 5.0))
+	if antes > 0.0 or _na_manete[lado] > 0.0:
+		for i: int in DEDOS_MANETE.size():
+			_puxar(DEDOS_MANETE[i], lado, smoothstep(0.0, 1.0, _na_manete[lado]))
+	if lado == "l" and _moto.seta != _seta:
+		_seta = _moto.seta
+		_polegar["l"] = 1.0
+	elif lado == "r" and _moto.trem.partida:
+		_polegar["r"] = 1.0
+	if _polegar[lado] > 0.0:
+		_polegar[lado] = maxf(_polegar[lado] - delta / TOQUE_POLEGAR, 0.0)
+		var nome: String = "thumb_02_" + lado
+		_esqueleto.set_bone_pose_rotation(_ossos[nome], _fechada[nome] * Quaternion(Vector3.RIGHT, sin(_polegar[lado] * PI) * POLEGAR))
+
+
+## A junta da ponta do dedo fica em cima da manete e a ponta desce pela frente dela.
+func _puxar(dedo: String, lado: String, quanto: float) -> void:
+	var nomes: Array[String] = []
+	for i: int in 3:
+		nomes.append("%s_%02d_%s" % [dedo, i + 1, lado])
+	if quanto > 0.0:
+		var mao: String = "hand_" + lado
+		var quadro: Basis = _giro[mao] * _quadro_mao(lado)
+		var costas: Vector3 = quadro.z if quadro.z.y > 0.0 else -quadro.z
+		var costas_repouso: Vector3 = _giro[mao].inverse() * costas
+		var base: Vector3 = _lugar[mao] + _giro[mao] * (_repouso[nomes[0]].origin - _repouso[mao].origin)
+		# O dedo cai no ponto da manete que está à frente dele.
+		var a: Vector3 = _visual.manete(lado, 0.0)
+		var b: Vector3 = _visual.manete(lado, 1.0)
+		var t: float = clampf((base - a).dot(quadro.y) / (b - a).dot(quadro.y), -0.3, 1.0)
+		var alvo: Vector3 = a.lerp(b, t) + Vector3(0, 0.013, -0.007)
+		var r0: Vector3 = _repouso[nomes[0]].origin
+		var r1: Vector3 = _repouso[nomes[1]].origin
+		var r2: Vector3 = _repouso[nomes[2]].origin
+		var dobra: Vector3 = dobrar(base, alvo, r0.distance_to(r1), r1.distance_to(r2), costas)
+		_por(nomes[0], mao, _quadro(dobra - base, costas) * _quadro(r1 - r0, costas_repouso).inverse())
+		_por(nomes[1], nomes[0], _quadro(alvo - dobra, costas) * _quadro(r2 - r1, costas_repouso).inverse())
+		_por(nomes[2], nomes[1], _quadro(Vector3(0, -1, -0.15), Vector3.FORWARD) * _quadro(r2 - r1, costas_repouso).inverse())
+	for nome: String in nomes:
+		var na_manete: Quaternion = _esqueleto.get_bone_pose_rotation(_ossos[nome])
+		_esqueleto.set_bone_pose_rotation(_ossos[nome], _fechada[nome].slerp(na_manete, quanto) if quanto > 0.0 else _fechada[nome])
 
 
 func _virar_ragdoll() -> void:

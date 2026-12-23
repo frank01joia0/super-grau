@@ -60,7 +60,7 @@ func _livre(cidade: Cidade) -> void:
 		var p: Vector3 = cidade.rodovia[i]
 		var q: Vector3 = cidade.rodovia[(i + 1) % cidade.rodovia.size()]
 		var lado: Vector3 = (q - p).normalized().cross(Vector3.UP)
-		for s: float in [-5.0, 0.0, 5.0]:
+		for s: float in [-13.0, -9.0, -5.0, 0.0, 5.0, 9.0, 13.0]:
 			pontos.append((p + q) / 2.0 + lado * s + Vector3.UP)
 	for x: float in Cidade.RUAS_X:
 		for z: int in range(30, 241, 3):
@@ -125,7 +125,7 @@ func _rodovia(cidade: Cidade) -> void:
 	var total: int = cidade.rodovia.size()
 	var pontos: PackedVector3Array = []
 	for i: int in total:
-		pontos.append(cidade.rodovia[i] + (cidade.rodovia[(i + 1) % total] - cidade.rodovia[i]).normalized().cross(Vector3.UP) * 4.5)
+		pontos.append(cidade.rodovia[i] + (cidade.rodovia[(i + 1) % total] - cidade.rodovia[i]).normalized().cross(Vector3.UP) * 5.55)
 	var i: int = 30
 	_moto.reposicionar(Transform3D(Basis.looking_at(pontos[i + 1] - pontos[i]), pontos[i] + Vector3.UP * 0.05), 30.0)
 	_moto.trem.modo = TremDeForca.Modo.AUTOMATICO
@@ -144,3 +144,4 @@ func _rodovia(cidade: Cidade) -> void:
 		await _passos(1)
 	_conferir("dá a volta na rodovia sem sair do asfalto", feitos >= total and not _moto.caido and fora == 0,
 		"%d de %d, %d s, %d passos fora, em %s" % [feitos, total, passos / 120.0, fora, _moto.global_position])
+	_conferir("a rodovia tem três faixas e acostamento de cada lado", Cidade.RODOVIA / 2.0 - Cidade.FAIXA * 3.0 > 2.5, "%.1f m por lado" % (Cidade.RODOVIA / 2.0))

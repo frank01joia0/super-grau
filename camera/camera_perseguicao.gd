@@ -10,20 +10,27 @@ const SUAVIDADE: float = 6.0
 const LADO: Vector3 = Vector3(5.2, 1.1, 0.4)
 ## Quanto da inclinação e da arfagem da moto a cabeça acompanha.
 const CABECA_ACOMPANHA: float = 0.45
-## Os olhos ficam um pouco abaixo do horizonte, para o guidão aparecer (rad).
-const OLHAR_BAIXO: float = 0.2
+## O olhar baixa até o painel aparecer nesta altura da tela (0 no meio, 1 na borda de baixo), dentro do limite (rad).
+const PAINEL_NA_TELA: float = 0.5
+const OLHAR_BAIXO_MAX: float = 0.55
+## A tela mostra menos que o olho vê: a vista recua até as mãos ficarem a esta distância à frente (m).
+const MAOS_A_FRENTE: float = 0.33
+## Abertura da vista nos olhos (graus), parado e a 40 m/s.
+const FOV_OLHOS: Vector2 = Vector2(72, 84)
 const CORTE_PERTO: float = 0.05
-const CORTE_PERTO_OLHOS: float = 0.12
+const CORTE_PERTO_OLHOS: float = 0.06
 
 @export var moto: Moto
 
 var _rumo: Vector3 = Vector3.FORWARD
 var _afastamento: float = 1.0
 var _volta: float = 0.6
+var _olhar_baixo: float = 0.35
 ## 1 filma da direita, -1 da esquerda.
 var _lado: float = 1.0
 
 @onready var _piloto: Piloto = moto.get_node("VisualPiloto") as Piloto
+@onready var _visual: VisualMoto = moto.get_node("Visual") as VisualMoto
 
 
 func _ready() -> void:
@@ -55,7 +62,15 @@ func _process(delta: float) -> void:
 	match vista:
 		Controles.Vista.OLHOS:
 			var reto: Quaternion = Basis.looking_at(frente if frente.length() > 0.2 else _rumo).get_rotation_quaternion()
-			global_transform = Transform3D(Basis(reto.slerp(alvo.basis.get_rotation_quaternion(), CABECA_ACOMPANHA)) * Basis(Vector3.RIGHT, -OLHAR_BAIXO), alvo * _piloto.olhos())
+			var cabeca: Basis = Basis(reto.slerp(alvo.basis.get_rotation_quaternion(), CABECA_ACOMPANHA))
+			var nos_olhos: Vector3 = _piloto.olhos()
+			nos_olhos.z = maxf(nos_olhos.z, _visual.ponto("PunhoD").z + MAOS_A_FRENTE)
+			var olhos: Vector3 = alvo * nos_olhos
+			fov = lerpf(FOV_OLHOS.x, FOV_OLHOS.y, clampf(moto.linear_velocity.length() / 40.0, 0.0, 1.0))
+			var painel: Vector3 = cabeca.inverse() * (alvo * _visual.ponto("Tela") - olhos)
+			var baixo: float = atan2(-painel.y, -painel.z) - atan(PAINEL_NA_TELA * tan(deg_to_rad(fov) / 2.0))
+			_olhar_baixo = lerpf(_olhar_baixo, clampf(baixo, 0.0, OLHAR_BAIXO_MAX), 1.0 - exp(-SUAVIDADE * delta))
+			global_transform = Transform3D(cabeca * Basis(Vector3.RIGHT, -_olhar_baixo), olhos)
 		Controles.Vista.LADO:
 			fov = 60.0
 			var base: Basis = Basis.looking_at(_rumo)

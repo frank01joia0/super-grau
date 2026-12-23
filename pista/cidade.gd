@@ -15,14 +15,16 @@ const RUAS_X: Array[float] = [-150.0, -80.0, 0.0, 80.0, 150.0]
 const RUAS_Z: Array[float] = [30.0, 100.0, 170.0, 240.0]
 const BORDA_X: float = 186.0
 ## A avenida vai de uma ponta à outra da rodovia.
-const INICIO_AVENIDA: float = 517.5
-const FIM_AVENIDA: float = -847.5
+const INICIO_AVENIDA: float = 511.0
+const FIM_AVENIDA: float = -841.0
 ## Volta da rodovia, pelo eixo da pista: um retângulo de cantos redondos.
 const VOLTA: Rect2 = Rect2(-520, -855, 1040, 1380)
 const RAIO_CURVA: float = 150.0
-const RODOVIA: float = 15.0
+const RODOVIA: float = 28.0
+## Três faixas para cada lado; o que sobra até a borda é o acostamento.
+const FAIXA: float = 3.5
 ## A última rua segue até a rodovia, dos dois lados.
-const ACESSO_X: float = 512.5
+const ACESSO_X: float = 506.0
 ## Cerca que fecha o mapa.
 const MUNDO: Rect2 = Rect2(-600, -935, 1200, 1540)
 ## Casas à beira do acesso, entre a cidade e a rodovia (x menor e x maior).
@@ -715,7 +717,7 @@ static func caminhos() -> Array[Array]:
 	return lista
 
 
-## Duas faixas para cada lado, com acostamento, defensa metálica e placas.
+## Três faixas e acostamento para cada lado, com, defensa metálica e placas.
 func _fazer_rodovia() -> void:
 	var total: int = rodovia.size()
 	var lados: PackedVector3Array = []
@@ -746,11 +748,12 @@ func _fazer_rodovia() -> void:
 		for x: float in [-0.16, 0.16]:
 			trecho.call(t, &"tinta", x - 0.06, x + 0.06, 0.012, amarelo, 1.0)
 		for s: float in [-1.0, 1.0]:
-			trecho.call(t, &"tinta", s * (meia - 0.8) - 0.07, s * (meia - 0.8) + 0.07, 0.012, branco, 1.0)
-			trecho.call(t, &"tinta", s * 3.35 - 0.06, s * 3.35 + 0.06, 0.012, branco, 0.45)
+			for n: int in range(1, 4):
+				var x: float = s * (0.3 + n * FAIXA)
+				trecho.call(t, &"tinta", x - 0.07, x + 0.07, 0.012, branco, 1.0 if n == 3 else 0.45)
 		var rumo: Vector3 = (q - p).normalized()
 		var giro: Basis = Basis(Vector3.UP.cross(-rumo), Vector3.UP, -rumo)
-		_forma(pista, Transform3D(giro, (p + q) / 2.0 + Vector3.DOWN * 0.5), Vector3(RODOVIA, 1, p.distance_to(q) + 0.9))
+		_forma(pista, Transform3D(giro, (p + q) / 2.0 + Vector3.DOWN * 0.5), Vector3(RODOVIA, 1, p.distance_to(q) + 1.4))
 		# Por fora, em toda a volta; por dentro, só nas curvas.
 		var curva: bool = lados[i].distance_to(lados[j]) > 0.01
 		for s: float in ([-1.0, 1.0] if curva else [-1.0]):
@@ -832,7 +835,7 @@ func _mato() -> void:
 			continue
 		var na_pista: bool = false
 		for q: Vector2 in eixo:
-			na_pista = na_pista or p.distance_squared_to(q) < 280.0
+			na_pista = na_pista or p.distance_squared_to(q) < 540.0
 		if na_pista:
 			continue
 		var perto: float = INF

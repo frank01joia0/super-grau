@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Uso: GODOT=/caminho/do/godot tests/rodar.sh
-# Roda os testes de câmbio, de manobras, das quatro motos, dos botões de manobra, do zerinho com as entregas, da cidade com o piloto, do toque, das regras da rede, dos modos e os da CG.
+# Roda os testes de câmbio, de manobras, das quatro motos, dos botões de manobra, do zerinho com as entregas, da cidade com o piloto, do toque, das regras da rede, dos modos, dos comandos com o painel e os da CG.
 # O teste com jogos de verdade em uma rede ruim é separado: tests/rede.py.
 # A CG roda a 30 e a 144 quadros por segundo; a trajetória deve ser idêntica.
 set -euo pipefail
@@ -27,6 +27,7 @@ rodar 60 testes_cidade cidade & pidcidade=$!
 rodar 60 testes_toque toque & pidtoque=$!
 rodar 60 testes_rede rede & pidrede=$!
 rodar 60 testes_modos modos & pidmodos=$!
+rodar 60 testes_comandos comandos & pidcomandos=$!
 rodar 30 testes 30 || falhou=1
 wait "$pidcambio" || falhou=1
 wait "$pidmanobras" || falhou=1
@@ -37,11 +38,12 @@ wait "$pidcidade" || falhou=1
 wait "$pidtoque" || falhou=1
 wait "$pidrede" || falhou=1
 wait "$pidmodos" || falhou=1
-cat "$logs/cambio" "$logs/manobras" "$logs/motos" "$logs/botoes" "$logs/estilo" "$logs/cidade" "$logs/toque" "$logs/rede" "$logs/modos"
+wait "$pidcomandos" || falhou=1
+cat "$logs/cambio" "$logs/manobras" "$logs/motos" "$logs/botoes" "$logs/estilo" "$logs/cidade" "$logs/toque" "$logs/rede" "$logs/modos" "$logs/comandos"
 a30=$(<"$logs/30")
 echo "$a30"
 if [ "${falhou:-0}" = 1 ]; then echo "FALHA veja acima"; exit 1; fi
-if grep -qE 'SCRIPT ERROR|^ERROR' "$logs/30" "$logs/cambio" "$logs/manobras" "$logs/motos" "$logs/botoes" "$logs/estilo" "$logs/cidade" "$logs/toque" "$logs/rede" "$logs/modos"; then echo "FALHA erros no log"; exit 1; fi
+if grep -qE 'SCRIPT ERROR|^ERROR' "$logs/30" "$logs/cambio" "$logs/manobras" "$logs/motos" "$logs/botoes" "$logs/estilo" "$logs/cidade" "$logs/toque" "$logs/rede" "$logs/modos" "$logs/comandos"; then echo "FALHA erros no log"; exit 1; fi
 wait "$pid144" || { cat "$logs/144"; exit 1; }
 a144=$(<"$logs/144")
 if [ "$(grep TRAJETORIA <<<"$a30")" != "$(grep TRAJETORIA <<<"$a144")" ]; then

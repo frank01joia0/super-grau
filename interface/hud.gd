@@ -71,6 +71,12 @@ func _arrumar() -> void:
 	_painel.anchor_bottom = ancora
 	_painel.offset_top = 14.0 if toque else -246.0
 	_painel.offset_bottom = _painel.offset_top + 226.0
+	# Embaixo, o cartão da manobra taparia o painel da moto.
+	var nos_olhos: bool = Controles.vista == Controles.Vista.OLHOS and not moto.caido
+	_manobra.anchor_top = 0.0 if nos_olhos else 1.0
+	_manobra.anchor_bottom = _manobra.anchor_top
+	_manobra.offset_top = 226.0 if nos_olhos else -24.0
+	_manobra.offset_bottom = _manobra.offset_top + 4.0
 
 
 func _process(delta: float) -> void:
@@ -80,6 +86,8 @@ func _process(delta: float) -> void:
 	_arrumar()
 	var trem: TremDeForca = moto.trem
 	_recusada_ate = maxf(_recusada_ate - delta, 0.0)
+	# Nos olhos do piloto, quem mostra tudo é o painel da moto.
+	_painel.visible = Controles.vista != Controles.Vista.OLHOS or moto.caido
 	_painel.queue_redraw()
 	_tempo_resultado = maxf(_tempo_resultado - delta, 0.0)
 	_mostrar_manobra()

@@ -252,8 +252,14 @@ def guidao(m, f, punho, subida, recuo_mesa=.0, semi=False):
         z = .010 + (L - .022) * k / 11
         w = (L - .022) / 11
         perfil += [(.0162, z), (.0178, z + w * .18), (.0178, z + w * .72), (.0162, z + w * .9)]
-    m.torno(perfil + [(.0165, L - .008), (.0188, L - .006), (.0188, L), (.011, L)], a, "Borracha", 18, tuple(e), espelho=True, quina=50)
-    m.torno([(.0165, .001), (.0165, .013), (.0135, .024), (.006, .026), (.006, .023), (0, .023)], b, "Aluminio", 20, tuple(e), espelho=True)
+    perfil += [(.0165, L - .008), (.0188, L - .006), (.0188, L), (.011, L)]
+    # A manopla direita é o acelerador: gira em torno da barra.
+    for lado in (-1, 1):
+        k = np.array([lado, 1, 1])
+        m.grupo("Direcao") if lado < 0 else m.grupo("Acelerador", a, "Direcao")
+        m.torno(perfil, a * k, "Borracha", 18, tuple(e * k), quina=50)
+        m.torno([(.0165, .001), (.0165, .013), (.0135, .024), (.006, .026), (.006, .023), (0, .023)], b * k, "Aluminio", 20, tuple(e * k))
+    m.grupo("Direcao")
     # Punhos de comando: caixa em duas metades, com botões e chaves.
     c = a - d * .20
     m.torno([(.0165, -.020), (.0235, -.018), (.0245, -.002), (.0238, 0), (.0245, .002), (.0235, .018), (.0165, .020)], c, "Plastico", 22, tuple(e), espelho=True)
@@ -279,6 +285,9 @@ def guidao(m, f, punho, subida, recuo_mesa=.0, semi=False):
         k = np.array([lado, 1, 1])
         m.grupo(nome, (s0 + [.004, .048, -.002]) * k, "Direcao")
         q = np.array([s0 + [.000, .046, -.002], s0 + [.026, .060, -.004], P + [-.02, .067, -.006], P + [.02, .060, -.010], P + [.052, .047, -.012], P + [.066, .045, -.012]])
+        # Entre estes pontos os dedos do piloto puxam a manete.
+        m.marco(nome + "Dentro", q[2] * k, nome)
+        m.marco(nome + "Fora", q[4] * k, nome)
         m.tubo([v * k for v in q], .006, "Aluminio", 10, raios=[.0085, .0082, .0062, .0055, .0052, .0056])
         m.torno([(0, -.0085), (.006, -.006), (.0085, 0), (.006, .006), (0, .0085)], (P + [.071, .044, -.012]) * k, "Aluminio", 14, espelho=False)
         m.torno([(.0, .010), (.0065, .009), (.0075, .006), (.0075, -.006), (.0065, -.009), (0, -.010)], (s0 + [.004, .048, -.002]) * k, "Aco", 14, (0, .1, 1))
@@ -770,33 +779,43 @@ def cavalete(m, a, b):
     m.caixa(c, (.03, .045, .008), "PretoFosco", .003)
 
 
-def painel_analogico(m, mesa, sobe, cas):
-    """Dois relógios redondos. Devolve ponteiros como nós próprios."""
+def visor(m, mesa, sobe, avanco, formas, borda=.007, fundo=.032, giro=.75):
+    """Carcaça do painel com o contorno da união das formas: círculo (x, y, raio) ou polígono convexo [(x, y)...].
+    O mostrador é desenhado pelo jogo (motos/painel_real.gd) no marco Tela, com as mesmas medidas."""
     m.grupo("Direcao")
-    n = np.array([0, -sen(.75), cos(.75)])
-    c = np.array(mesa) + [0, .055, .085]
-    m.caixa(c - n * .02, (.19, .06, .03), "PretoFosco", .012, (.75, 0, 0))
-    for s, nome in ((-1, "PonteiroVelocidade"), (1, "PonteiroGiro")):
-        o = c + [s * .047, 0, 0]
-        m.torno([(.02, -.05), (.036, -.035), (.043, -.005), (.043, .006), (.039, .008), (.038, .002)], o, "PretoBrilho", 32, n)
-        m.torno([(.0385, .002), (0, .002)], o, "Tela", 32, n)
-        for k in range(11):
-            a = math.radians(225 - 27 * k)
-            e, b2 = np.array([1, 0, 0]), np.cross(n, [1, 0, 0])
-            d = e * cos(a) + b2 * sen(a)
-            m.tubo([o + n * .0026 + d * .029, o + n * .0026 + d * .0355], .0011, "Placa", 4, False)
-        m.grupo(nome, o + n * .0045, "Direcao")
-        m.tubo([o + n * .0045, o + n * .0045 + np.cross(n, [1, 0, 0]) * .029], .0012, "Lanterna", 5, False)
-        m.torno([(.005, -.002), (.005, .002), (0, .003)], o + n * .0045, "PretoFosco", 12, n)
-        m.grupo("Direcao")
-    m.marco("Tela", c + n * .012, "Direcao")
-
-
-def painel_digital(m, mesa, larg, alt, sobe=.07, avanco=.06, giro=.75):
-    m.grupo("Direcao")
-    n = np.array([0, -sen(giro), cos(giro)])
+    n, cima = np.array([0, -sen(giro), cos(giro)]), np.array([0, cos(giro), sen(giro)])
     c = np.array(mesa) + [0, avanco, sobe]
-    m.caixa(c - n * .012, (larg + .024, alt + .022, .026), "PretoFosco", .01, (giro, 0, 0))
-    m.caixa(c + n * .002, (larg, alt, .003), "Tela", .001, (giro, 0, 0))
-    m.tubo([c - n * .02, np.array(mesa) + [0, .02, .0]], .012, "PretoFosco", 8, False)
-    m.marco("Tela", c + n * .0045, "Direcao")
+    ang = np.linspace(0, 2 * pi, 144, endpoint=False)
+    longe = np.zeros(144)
+    for fo in formas:
+        if len(fo) == 3 and np.isscalar(fo[0]):
+            t = np.linspace(0, 2 * pi, 90, endpoint=False)
+            fo = np.stack([fo[0] + fo[2] * np.cos(t), fo[1] + fo[2] * np.sin(t)], 1)
+        fo = np.array(fo, float)
+        for a, b in zip(fo, np.roll(fo, -1, 0)):
+            e = b - a
+            for k, w in enumerate(ang):
+                d = np.array([cos(w), sen(w)])
+                det = e[0] * d[1] - d[0] * e[1]
+                if abs(det) < 1e-12:
+                    continue
+                r, u = (e[0] * a[1] - a[0] * e[1]) / det, (d[0] * a[1] - a[0] * d[1]) / det
+                if r > 0 and -1e-6 <= u <= 1 + 1e-6:
+                    longe[k] = max(longe[k], r)
+    xy = np.stack([longe * np.cos(ang), longe * np.sin(ang)], 1)
+    tg = np.roll(xy, -1, 0) - np.roll(xy, 1, 0)
+    fora = np.stack([tg[:, 1], -tg[:, 0]], 1) / np.linalg.norm(tg, axis=1)[:, None]
+    def anel(off, h, escala=1):
+        q = (xy + fora * off) * escala
+        return c + q[:, :1] * [1, 0, 0] + q[:, 1:] * cima + n * h
+    m.malha(m._grade(np.array([anel(-.0005, .0), anel(-.0002, .0050), anel(.0025, .0068), anel(borda - .001, .0058), anel(borda, .0035), anel(borda, -.006), anel(borda - .005, -fundo * .7), anel(0, -fundo, .85), anel(0, -fundo, .02)]), True), "PretoFosco", 32)
+    m.malha(m._grade(np.array([anel(0, .0006), anel(0, .0006, .02)]), True), "Tela", 32)
+    for l in (-1, 1):
+        m.tubo([c + [l * .03, 0, 0] - n * fundo * .9, np.array(mesa) + [l * .03, .012, .0]], .007, "PretoFosco", 8, False)
+    m.marco("Tela", c + n * .0014, "Direcao")
+
+
+def chanfrado(l, a, topo, baixo):
+    """Retângulo de cantos cortados para o visor."""
+    l, a = l / 2, a / 2
+    return [(-l, -a + baixo), (-l, a - topo), (-l + topo, a), (l - topo, a), (l, a - topo), (l, -a + baixo), (l - baixo, -a), (-l + baixo, -a)]

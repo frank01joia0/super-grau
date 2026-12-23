@@ -1,6 +1,6 @@
 # Super Grau
 
-Jogo de moto brasileiro, 3D e multiplayer, para Android, Windows e Linux. Feito em Godot 4.8. Versão 2.2.1.
+Jogo de moto brasileiro, 3D e multiplayer, para Android, Windows e Linux. Feito em Godot 4.8. Versão 3.0.
 
 ![Menu inicial](docs/telas/menu.png)
 
@@ -14,6 +14,8 @@ Jogo de moto brasileiro, 3D e multiplayer, para Android, Windows e Linux. Feito 
 
 - Física própria de embreagem, grau e RL, com quatro motos e três níveis de ajuda. O peso de cada moto aparece ao deitar, ao empurrar e no tombo.
 - Cidade brasileira com avenida, estrada de terra, área de manobras e uma rodovia em volta.
+- Primeira pessoa com o painel de cada moto funcionando como o de verdade: velocidade, giro, marcha, setas, relógio,
+  hodômetro e combustível. O piloto torce o acelerador, puxa as manetes e usa os pedais.
 - Botões que fazem grau e RL sozinhos, raspadão com faísca e ré com os pés.
 - Borrachão, zerinho e manobras com o corpo: sem a mão, pé no chão e perna cruzada.
 - Entregas pela cidade, com prazo, dinheiro e gorjeta, e um minimapa.
@@ -70,7 +72,7 @@ Na pausa, em *Controles*, dá para virar por duas setas ou inclinando o aparelho
 | Modo do câmbio | M | Direcional ↑ |
 | Ajuda de equilíbrio | H | Direcional ↓ |
 | Trocar de moto | T | Direcional → |
-| Câmera (atrás, nos olhos, de lado) | C | Direcional ← |
+| Câmera (atrás, primeira pessoa, de lado) | C | Direcional ← |
 | Seta esquerda / direita (apaga sozinha depois da curva) | Z / X | X / B (□ / ○) |
 | Voltar (em pé: ao início ou ao último portão; caído: ali mesmo) | R | Select |
 | Pausa e troca de teclas | Esc | Start |
@@ -174,7 +176,7 @@ A largada é na avenida de Serra Clara. Seguindo em frente:
 - **Estrada de terra:** entrada à esquerda logo depois do portal; tem costelas e saltos.
 - **Área de manobras:** portão amarelo à direita, uns 130 m depois do portal; tem corredor de grau
   marcado a cada 10 m, círculos, cones e rampas.
-- **Rodovia:** 4,5 km em volta de todo o mapa, com duas faixas para cada lado. Entra-se pelas duas pontas da
+- **Rodovia:** 4,5 km em volta de todo o mapa, com três faixas e acostamento para cada lado. Entra-se pelas duas pontas da
   avenida ou pela última rua da cidade, que passa por uma vila de cada lado. Há um posto na esquina sul.
 
 ## Grau e RL

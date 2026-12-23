@@ -39,7 +39,7 @@ def cg_150(m, f):
     m.painel([[(0, fy + .028, fz + .112), (.045, fy + .022, fz + .108), (.082, fy + .002, fz + .092)], [(0, fy - .002, fz + .170), (.046, fy - .010, fz + .164), (.080, fy - .034, fz + .138)], [(0, fy - .046, fz + .218), (.040, fy - .054, fz + .210), (.066, fy - .074, fz + .178)]], "Bolha", .002, sim=True)
     for s in (-1, 1):
         pisca(m, (.112, fy - .03, fz - .03), s)
-    painel_analogico(m, ma, .034, f.cas)
+    visor(m, ma, .085, .055, [(-.060, 0, .047), (.060, 0, .047), [(-.03, -.036), (.03, -.036), (.03, .036), (-.03, .036)]], .005, .045)
     m.torno([(0, .0), (.030, .0), (.034, -.012), (.034, -.024), (.014, -.036), (0, -.036)], (.0, fy - .035, fz - .115), "PretoFosco", 24, (0, 1, 0))
     # Tanque: ombro marcado, vinco que desce para trás e encaixe do joelho.
     m.grupo("Quadro")
@@ -157,7 +157,7 @@ def sahara_300(m, f):
         m.parafuso((k, .475, 1.172), .006, (0, 1, .5), "PretoFosco", True)
     for l in (-1, 1):
         pisca(m, (.150, .43, 1.02), l)
-    painel_digital(m, ma, .12, .07, .10, .055)
+    visor(m, ma, .10, .055, [chanfrado(.165, .085, .014, .024)])
     # Tanque.
     m.grupo("Quadro")
     b = f.banco
@@ -258,7 +258,7 @@ def xj6(m, f):
     m.painel([[(0, fy - .028, fz + .112), (.056, fy - .036, fz + .106), (.096, fy - .064, fz + .086)], [(0, fy - .080, fz + .182), (.055, fy - .090, fz + .172), (.092, fy - .120, fz + .138)], [(0, fy - .128, fz + .224), (.040, fy - .136, fz + .212), (.066, fy - .156, fz + .180)]], "Bolha", .003, sim=True)
     for l in (-1, 1):
         pisca(m, (.145, .44, .835), l)
-    painel_digital(m, ma, .15, .07, .085, .075)
+    visor(m, ma, .080, .040, [(.066, .003, .049), [(-.115, -.030), (-.115, .012), (-.085, .034), (.02, .044), (.03, -.04), (-.095, -.046)]], .006, .04)
     m.grupo("Quadro")
     b = f.banco
     tq = m.corpo([
@@ -343,7 +343,7 @@ def s1000rr(m, f):
     m.painel([[(.078, f.meio + .05, f.rf + .285), (.084, f.meio - .02, f.rf + .30), (.082, f.meio - .11, f.rf + .285)], [(.106, f.meio + .02, f.rf + .19), (.114, f.meio - .03, f.rf + .19), (.106, f.meio - .10, f.rf + .19)]], "PretoFosco", .004)
     ma = f.eixo(f.garfo)
     guidao(m, f, (.32, ma[1] - .085, ma[2] + .045), .1, semi=True)
-    painel_digital(m, ma, .15, .085, .055, .085, .7)
+    visor(m, ma, .055, .085, [chanfrado(.170, .104, .022, .026)])
     m.torno([(.0, .012), (.012, .012), (.020, .008), (.020, 0)], f.eixo(f.garfo + .018, 0, -.02), "Aluminio", 24, (0, -math.sin(f.cas), math.cos(f.cas)))
     m.tubo([(-.075, ma[1] - .055, ma[2] + .02), (.075, ma[1] - .055, ma[2] + .02)], .011, "Ouro", 14, False)
     m.grupo("Quadro")
