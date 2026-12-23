@@ -1,6 +1,6 @@
 # Super Grau
 
-Jogo de moto brasileiro, 3D e multiplayer, para Android, Windows e Linux. Feito em Godot 4.8. Versão 2.2.
+Jogo de moto brasileiro, 3D e multiplayer, para Android, Windows e Linux. Feito em Godot 4.8. Versão 2.2.1.
 
 ![Menu inicial](docs/telas/menu.png)
 

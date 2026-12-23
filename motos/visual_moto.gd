@@ -46,7 +46,8 @@ func _ready() -> void:
 	for nome: String in ["AmortecedorC", "AmortecedorD", "AmortecedorE"]:
 		if nome in _pecas:
 			_amortecedores.append([_pecas[nome], _pecas[nome + "Base"], _ate(_pecas[nome], _pecas[nome + "Base"])])
-	_descanso_balanca = _angulo_balanca()
+	# As rodas da moto só são montadas depois deste _ready; em repouso, o cubo está onde dizem os dados.
+	_descanso_balanca = _angulo_balanca(Vector3(0, dados.raio_traseiro, dados.entre_eixos / 2.0))
 
 	for lado: String in ["D", "E"]:
 		var logo: Label3D = _texto(_pecas["Logo" + lado], Catalogo.logo(dados.id()), 0.045, Color.WHITE)
@@ -147,7 +148,7 @@ func _physics_process(delta: float) -> void:
 	_pecas["RodaDianteira"].rotation.x = -frente.giro
 	_pecas["RodaTraseira"].position = tras.cubo_estendido + tras.eixo_suspensao * tras.compressao
 	_pecas["RodaTraseira"].rotation.x = -tras.giro
-	_pecas["Balanca"].rotation.x = _angulo_balanca() - _descanso_balanca
+	_pecas["Balanca"].rotation.x = _angulo_balanca(_pecas["RodaTraseira"].position) - _descanso_balanca
 	for a: Array in _amortecedores:
 		var repouso: Vector3 = a[2]
 		var agora: Vector3 = _ate(a[0], a[1])
@@ -186,9 +187,8 @@ static func piscou() -> bool:
 	return fmod(Time.get_ticks_msec() / 1000.0, PISCA) < PISCA / 2.0
 
 
-func _angulo_balanca() -> float:
-	var roda: Moto.Roda = _moto.traseira
-	var braco: Vector3 = roda.cubo_estendido + roda.eixo_suspensao * roda.compressao - _pecas["Balanca"].position
+func _angulo_balanca(cubo: Vector3) -> float:
+	var braco: Vector3 = cubo - _pecas["Balanca"].position
 	return atan2(-braco.y, braco.z)
 
 

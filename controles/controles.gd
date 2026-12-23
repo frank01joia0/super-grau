@@ -157,7 +157,8 @@ var usando_toque: bool = OS.has_feature("mobile")
 var _em_rampa: bool = true
 
 
-func _ready() -> void:
+## Antes do _ready: a cena principal já escolhe a moto salva ao entrar na árvore.
+func _enter_tree() -> void:
 	for acao: String in NOMES:
 		InputMap.add_action(acao, 0.08)
 	restaurar_padrao()

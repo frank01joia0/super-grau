@@ -151,6 +151,8 @@ func _peso(id: String) -> void:
 	medidas["deitar"] = snappedf(passos * PASSO, 0.01)
 	_preparar(0.0, TremDeForca.Modo.AUTOMATICO)
 	await _passos(60)
+	var pecas: Dictionary = (_moto.get_node("Visual") as VisualMoto)._pecas
+	_conferir("%s: balança traseira no lugar" % id, absf(pecas["Balanca"].rotation.x) < 0.2, "%.2f rad" % pecas["Balanca"].rotation.x)
 	_moto.re = true
 	await _passos(30)
 	medidas["empurrar"] = snappedf(-_moto.velocidade(), 0.01)

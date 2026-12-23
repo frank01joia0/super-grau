@@ -5,6 +5,11 @@ var _jogo: Node
 var _partida: Partida
 
 
+## Vale para a cena principal: ela escolhe a moto salva aqui, antes de qualquer _ready.
+func _enter_tree() -> void:
+	_conferir("opções salvas já lidas quando a cena entra", InputMap.has_action(&"acelerador"), "")
+
+
 func _ready() -> void:
 	Recordes.caminho = "user://recordes_teste.cfg"
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Recordes.caminho))
