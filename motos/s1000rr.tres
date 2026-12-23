@@ -32,6 +32,7 @@ entre_eixos = 1.457
 centro_de_massa = Vector3(0, 0.68, 0)
 inercia = Vector3(55, 38, 20)
 arrasto_cda = 0.38
+impulso = 0.75
 alcance_corpo = 0.32
 inclinacao_max = 0.92
 esterco_max = 0.5

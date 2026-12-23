@@ -1,6 +1,7 @@
 class_name Cidade
 extends Cenario
-## Serra Clara: cidade pequena do interior, avenida longa, estrada de terra e área de manobras.
+## Serra Clara: cidade pequena do interior, avenida longa, estrada de terra, área de manobras
+## e uma rodovia que dá a volta em tudo.
 ## A largada fica na avenida, em (3, 0, 225), virada para -Z. Tudo é plano, com y = 0 no asfalto.
 
 const LARGADA: Vector3 = Vector3(3, 0.05, 225)
@@ -13,7 +14,21 @@ const ALTURA_CALCADA: float = 0.12
 const RUAS_X: Array[float] = [-150.0, -80.0, 0.0, 80.0, 150.0]
 const RUAS_Z: Array[float] = [30.0, 100.0, 170.0, 240.0]
 const BORDA_X: float = 186.0
-const FIM_AVENIDA: float = -640.0
+## A avenida vai de uma ponta à outra da rodovia.
+const INICIO_AVENIDA: float = 517.5
+const FIM_AVENIDA: float = -847.5
+## Volta da rodovia, pelo eixo da pista: um retângulo de cantos redondos.
+const VOLTA: Rect2 = Rect2(-520, -855, 1040, 1380)
+const RAIO_CURVA: float = 150.0
+const RODOVIA: float = 15.0
+## A última rua segue até a rodovia, dos dois lados.
+const ACESSO_X: float = 512.5
+## Cerca que fecha o mapa.
+const MUNDO: Rect2 = Rect2(-600, -935, 1200, 1540)
+## Casas à beira do acesso, entre a cidade e a rodovia (x menor e x maior).
+const VILA: Vector2 = Vector2(290, 430)
+## Fora da cidade, na esquina da avenida com a rodovia.
+const POSTO_DA_RODOVIA: Rect2 = Rect2(7, 440, 62, 68)
 const NIVEL_MATO: float = -0.03
 const MANOBRAS: Rect2 = Rect2(16, -200, 95, 150)
 const LOTE_MIN: float = 9.0
@@ -24,8 +39,10 @@ const CARRO_CHEIO: float = 24.0
 ## Distâncias em que a árvore perde folhas e em que vira duas fotos em cruz.
 const ARVORE_MEDIA: float = 60.0
 const ARVORE_LONGE: float = 130.0
+## Dali em diante a árvore some; na qualidade alta, 50% mais longe.
+const ARVORE_FIM: float = 420.0
 ## Lado das regiões de plantas (m).
-const REGIAO: float = 50.0
+const REGIAO: float = 80.0
 const LONGE: String = "res://modelos/longe/"
 const TEXTURAS: String = "res://pista/texturas/"
 const OBJETOS: String = "res://modelos/cenario/"
@@ -42,6 +59,9 @@ const CORES_CARRO: Array[Color] = [
 ## Traçado da estrada de terra.
 var estrada: Curve3D = Curve3D.new()
 
+## Eixo da rodovia, em volta fechada; `lado` aponta para o meio do mapa.
+var rodovia: PackedVector3Array = _tracar_rodovia()
+
 var _materiais: Dictionary[StringName, Material] = {}
 var _sorte: RandomNumberGenerator = RandomNumberGenerator.new()
 var _arvores: Array[Transform3D] = []
@@ -57,6 +77,8 @@ func _ready() -> void:
 	_postes()
 	_area_de_manobras()
 	_estrada_de_terra()
+	_fazer_rodovia()
+	_vilas()
 	_mato()
 	_morros()
 	_portal()
@@ -112,24 +134,27 @@ func _criar_materiais() -> void:
 
 ## Chãos de colisão, invisíveis: o desenho é feito à parte.
 func _terreno() -> void:
-	_piso(Rect2(-700, -900, 1400, 1500), NIVEL_MATO).add_to_group(Moto.GRUPO_TERRA)
+	_piso(Rect2(-1000, -1300, 2000, 2300), NIVEL_MATO).add_to_group(Moto.GRUPO_TERRA)
 	_piso(Rect2(-BORDA_X, RUAS_Z[0] - RUA / 2.0, BORDA_X * 2.0, RUAS_Z[-1] - RUAS_Z[0] + RUA), 0.0)
-	_piso(Rect2(-AVENIDA / 2.0, FIM_AVENIDA, AVENIDA, RUAS_Z[-1] + 45.0 - FIM_AVENIDA), 0.0)
+	_piso(Rect2(-AVENIDA / 2.0, FIM_AVENIDA, AVENIDA, INICIO_AVENIDA - FIM_AVENIDA), 0.0)
+	_piso(Rect2(-ACESSO_X, RUAS_Z[-1] - RUA / 2.0, ACESSO_X * 2.0, RUA), 0.0)
 	_piso(MANOBRAS, 0.0)
 	_piso(Rect2(AVENIDA / 2.0, -126, MANOBRAS.position.x - AVENIDA / 2.0, 14), 0.0)
 	var c: Construtor = Construtor.new()
-	for x: int in range(-7, 7):
-		for z: int in range(-9, 6):
+	for x: int in range(-10, 10):
+		for z: int in range(-13, 10):
 			_chao(c, &"mato", Rect2(x * 100, z * 100, 100, 100), NIVEL_MATO)
 	add_child(c.montar(_materiais))
 	# Cerca o mundo.
-	for lado: Rect2 in [Rect2(-340, -661, 680, 1), Rect2(-340, 330, 680, 1), Rect2(-340, -661, 1, 991), Rect2(340, -661, 1, 991)]:
+	var m: Rect2 = MUNDO
+	for lado: Rect2 in [Rect2(m.position, Vector2(m.size.x, 1)), Rect2(m.position.x, m.end.y, m.size.x, 1),
+			Rect2(m.position, Vector2(1, m.size.y)), Rect2(m.end.x, m.position.y, 1, m.size.y)]:
 		_parede(Transform3D(Basis.IDENTITY, Vector3(lado.get_center().x, 2, lado.get_center().y)), Vector3(lado.size.x, 4, lado.size.y))
 	var cerca: Construtor = Construtor.new()
-	_cerca(cerca, Vector3(-340, NIVEL_MATO, -660), Vector3(340, NIVEL_MATO, -660))
-	_cerca(cerca, Vector3(-340, NIVEL_MATO, 330), Vector3(340, NIVEL_MATO, 330))
-	_cerca(cerca, Vector3(-340, NIVEL_MATO, -660), Vector3(-340, NIVEL_MATO, 330))
-	_cerca(cerca, Vector3(340, NIVEL_MATO, -660), Vector3(340, NIVEL_MATO, 330))
+	var cantos: Array[Vector3] = [Vector3(m.position.x, NIVEL_MATO, m.position.y), Vector3(m.end.x, NIVEL_MATO, m.position.y),
+		Vector3(m.end.x, NIVEL_MATO, m.end.y), Vector3(m.position.x, NIVEL_MATO, m.end.y)]
+	for i: int in 4:
+		_cerca(cerca, cantos[i], cantos[(i + 1) % 4])
 	add_child(cerca.montar(_materiais))
 
 
@@ -139,13 +164,12 @@ func _ruas() -> void:
 	var amarelo: Color = Color(0.92, 0.68, 0.08)
 	var branco: Color = Color(0.88, 0.88, 0.85)
 	var meia: float = AVENIDA / 2.0
-	var norte: float = RUAS_Z[-1] + 45.0
 	# Avenida em pedaços de 40 m: ajuda a luz e o descarte fora da tela.
-	var z: float = norte
+	var z: float = INICIO_AVENIDA
 	while z > FIM_AVENIDA:
 		_chao(c, &"asfalto", Rect2(-meia, maxf(z - 40.0, FIM_AVENIDA), AVENIDA, minf(40.0, z - FIM_AVENIDA)), 0.0)
 		z -= 40.0
-	for trecho: Vector2 in _entre_ruas(RUAS_Z, norte, FIM_AVENIDA):
+	for trecho: Vector2 in _entre_ruas(RUAS_Z, INICIO_AVENIDA, FIM_AVENIDA):
 		for x: float in [-0.14, 0.14]:
 			_faixa(t, Rect2(x - 0.06, trecho.x, 0.12, trecho.y - trecho.x), amarelo)
 		for s: float in [-1.0, 1.0]:
@@ -157,7 +181,8 @@ func _ruas() -> void:
 	# Ruas: as do centro, de paralelepípedo; as outras, de asfalto.
 	for i: int in RUAS_Z.size():
 		var material: StringName = &"paralelepipedo" if i in [1, 2] else &"asfalto"
-		for faixa: Vector2 in [Vector2(-BORDA_X, -meia), Vector2(meia, BORDA_X)]:
+		var borda: float = ACESSO_X if i == RUAS_Z.size() - 1 else BORDA_X
+		for faixa: Vector2 in [Vector2(-borda, -meia), Vector2(meia, borda)]:
 			_chao(c, material, Rect2(faixa.x, RUAS_Z[i] - RUA / 2.0, faixa.y - faixa.x, RUA), 0.0)
 			if material == &"asfalto":
 				var x: float = faixa.x + 6.0
@@ -454,7 +479,7 @@ func _postes() -> void:
 	var c: Construtor = Construtor.new()
 	var fios: Construtor = Construtor.new()
 	var linhas: Array[Array] = [
-		[Vector3(AVENIDA / 2.0 + 0.7, 0, 268), Vector3.FORWARD, 26, 34.0],
+		[Vector3(AVENIDA / 2.0 + 0.7, 0, 506), Vector3.FORWARD, 39, 34.0],
 		[Vector3(-AVENIDA / 2.0 - 0.7, 0, 251), Vector3.FORWARD, 8, 34.0],
 	]
 	for x: float in RUAS_X:
@@ -641,13 +666,143 @@ func _lado_da_curva(curva: Curve3D, s: float) -> Vector3:
 	return frente.cross(Vector3.UP)
 
 
+static func _tracar_rodovia() -> PackedVector3Array:
+	var pontos: PackedVector3Array = []
+	var dentro: Rect2 = VOLTA.grow(-RAIO_CURVA)
+	var centros: Array[Vector2] = [dentro.end, Vector2(dentro.position.x, dentro.end.y), dentro.position, Vector2(dentro.end.x, dentro.position.y)]
+	for i: int in 4:
+		for k: int in 19:
+			var p: Vector2 = centros[i] + Vector2.from_angle((i + k / 18.0) * PI / 2.0) * RAIO_CURVA
+			pontos.append(Vector3(p.x, 0, p.y))
+		# Reta até a próxima curva, em pedaços de uns 10 m.
+		var fim: Vector2 = centros[(i + 1) % 4] + Vector2.from_angle((i + 1) * PI / 2.0) * RAIO_CURVA
+		var de: Vector3 = pontos[-1]
+		var ate: Vector3 = Vector3(fim.x, 0, fim.y)
+		var quantos: int = roundi(de.distance_to(ate) / 10.0)
+		for k: int in range(1, quantos):
+			pontos.append(de.lerp(ate, float(k) / quantos))
+	return pontos
+
+
+## Duas faixas para cada lado, com acostamento, defensa metálica e placas.
+func _fazer_rodovia() -> void:
+	var total: int = rodovia.size()
+	var lados: PackedVector3Array = []
+	for i: int in total:
+		lados.append((rodovia[(i + 1) % total] - rodovia[posmod(i - 1, total)]).normalized().cross(Vector3.UP))
+	var pista: StaticBody3D = StaticBody3D.new()
+	var defensa: StaticBody3D = StaticBody3D.new()
+	defensa.collision_layer = CAMADA_PAREDE
+	var amarelo: Color = Color(0.92, 0.68, 0.08)
+	var branco: Color = Color(0.88, 0.88, 0.85)
+	var c: Construtor
+	var t: Construtor
+	for i: int in total:
+		# Um pedaço a cada 100 m: o que está fora da tela não é desenhado.
+		if i % 10 == 0:
+			c = Construtor.new()
+			t = Construtor.new()
+		var j: int = (i + 1) % total
+		var p: Vector3 = rodovia[i]
+		var q: Vector3 = rodovia[j]
+		var trecho: Callable = func(quem: Construtor, material: StringName, de: float, ate: float, y: float, cor: Color, ponta: float) -> void:
+			var fim: Vector3 = p.lerp(q, ponta)
+			var lado_fim: Vector3 = lados[i].lerp(lados[j], ponta)
+			var alto: Vector3 = Vector3.UP * y
+			quem.quad(material, fim + lado_fim * de + alto, fim + lado_fim * ate + alto, p + lados[i] * ate + alto, p + lados[i] * de + alto, cor, Vector2(0, i * 10.0))
+		var meia: float = RODOVIA / 2.0
+		trecho.call(c, &"asfalto", -meia, meia, 0.0, Color(0.82, 0.82, 0.84), 1.0)
+		for x: float in [-0.16, 0.16]:
+			trecho.call(t, &"tinta", x - 0.06, x + 0.06, 0.012, amarelo, 1.0)
+		for s: float in [-1.0, 1.0]:
+			trecho.call(t, &"tinta", s * (meia - 0.8) - 0.07, s * (meia - 0.8) + 0.07, 0.012, branco, 1.0)
+			trecho.call(t, &"tinta", s * 3.35 - 0.06, s * 3.35 + 0.06, 0.012, branco, 0.45)
+		var rumo: Vector3 = (q - p).normalized()
+		var giro: Basis = Basis(Vector3.UP.cross(-rumo), Vector3.UP, -rumo)
+		_forma(pista, Transform3D(giro, (p + q) / 2.0 + Vector3.DOWN * 0.5), Vector3(RODOVIA, 1, p.distance_to(q) + 0.9))
+		# Por fora, em toda a volta; por dentro, só nas curvas.
+		var curva: bool = lados[i].distance_to(lados[j]) > 0.01
+		for s: float in ([-1.0, 1.0] if curva else [-1.0]):
+			var a: Vector3 = p + lados[i] * s * (meia + 0.9)
+			var b: Vector3 = q + lados[j] * s * (meia + 0.9)
+			for y: float in [0.5, 0.68]:
+				c.barra(&"metal", a + Vector3.UP * y, b + Vector3.UP * y, 0.13, Color(0.85, 0.86, 0.88))
+			c.caixa(&"metal", a + Vector3.UP * NIVEL_MATO - lados[i] * s * -0.12, Vector3(0.12, 0.78, 0.12), Color(0.7, 0.7, 0.72))
+			_forma(defensa, Transform3D(giro, (a + b) / 2.0 + Vector3.UP * 0.4), Vector3(0.2, 0.9, a.distance_to(b) + 0.1))
+		if i % 10 == 9 or i == total - 1:
+			add_child(c.montar(_materiais))
+			var tinta: MeshInstance3D = t.montar(_materiais, 350.0)
+			add_child(tinta)
+		if i % 50 == 25:
+			_placa(p + lados[i] * (meia + 2.6), rumo, "km %d" % (i / 100.0 + 1), 1.5)
+	add_child(pista)
+	add_child(defensa)
+	# Aviso antes de cada entrada, nos dois sentidos.
+	for entrada: Vector3 in [Vector3(0, 0, VOLTA.end.y), Vector3(0, 0, VOLTA.position.y), Vector3(VOLTA.position.x, 0, RUAS_Z[-1]), Vector3(VOLTA.end.x, 0, RUAS_Z[-1])]:
+		var para_dentro: Vector3 = (Vector3(0, 0, clampf(entrada.z, -500, 240)) - entrada).normalized()
+		var ao_longo: Vector3 = para_dentro.cross(Vector3.UP)
+		for s: float in [-1.0, 1.0]:
+			# Quem vai no sentido `rumo` lê a placa à sua direita.
+			var rumo: Vector3 = ao_longo * -s
+			_placa(entrada - rumo * 110.0 + rumo.cross(Vector3.UP) * (RODOVIA / 2.0 + 2.8), rumo, "SERRA CLARA\n%s a 100 m" % ("à direita" if rumo.cross(Vector3.UP).dot(para_dentro) > 0.0 else "à esquerda"), 5.2)
+
+
+## Placa verde lida por quem anda para `rumo`.
+func _placa(pe: Vector3, rumo: Vector3, texto: String, largura: float) -> void:
+	var c: Construtor = Construtor.new()
+	var base: Transform3D = Transform3D(Basis(Vector3.UP.cross(-rumo), Vector3.UP, -rumo), pe + Vector3.UP * NIVEL_MATO)
+	c.base = base
+	var altura: float = 0.9 * (texto.count("\n") + 1)
+	for s: float in [-1.0, 1.0]:
+		c.caixa(&"metal", Vector3(s * largura * 0.35, 0, -0.08), Vector3(0.1, 2.0 + altura, 0.1), Color(0.6, 0.6, 0.62))
+	c.caixa(&"liso", Vector3(0, 2.0, 0), Vector3(largura, altura, 0.06), Color(0.9, 0.9, 0.88))
+	c.caixa(&"liso", Vector3(0, 2.04, 0.01), Vector3(largura - 0.1, altura - 0.08, 0.06), Color(0.02, 0.32, 0.17))
+	add_child(c.montar(_materiais, 220.0))
+	Qualidade.alcance(_letreiro(base * Transform3D(Basis.IDENTITY, Vector3(0, 2.0 + altura / 2.0, 0.06)), texto, 0.55, Color.WHITE), 0.0, 180.0)
+	_parede(base * Transform3D(Basis.IDENTITY, Vector3(0, 1.0, -0.05)), Vector3(largura * 0.75, 2.0, 0.15))
+
+
+func _forma(corpo: StaticBody3D, onde: Transform3D, tam: Vector3) -> void:
+	var forma: BoxShape3D = BoxShape3D.new()
+	forma.size = tam
+	var no: CollisionShape3D = CollisionShape3D.new()
+	no.shape = forma
+	no.transform = onde
+	corpo.add_child(no)
+
+
+## O que há fora da cidade: duas vilas no acesso, um posto na rodovia e sítios.
+func _vilas() -> void:
+	var z: float = RUAS_Z[-1]
+	for s: float in [-1.0, 1.0]:
+		var x: float = VILA.x if s > 0 else -VILA.y
+		for lado: float in [-1.0, 1.0]:
+			var r: Rect2 = Rect2(x, z + RUA / 2.0 if lado > 0 else z - RUA / 2.0 - 32.0, VILA.y - VILA.x, 32)
+			_calcada_do_quarteirao(r)
+			var casas: Casas = Casas.new(_sorte)
+			var inicio: Vector3 = Vector3(r.end.x - CALCADA, ALTURA_CALCADA, r.position.y + CALCADA) if lado > 0 else Vector3(r.position.x + CALCADA, ALTURA_CALCADA, r.end.y - CALCADA)
+			_fileira(casas, inicio, Vector3.LEFT if lado > 0 else Vector3.RIGHT, r.size.x - CALCADA * 2.0, 26.0, 0.25)
+			_fechar(casas)
+	_calcada_do_quarteirao(POSTO_DA_RODOVIA)
+	_posto(POSTO_DA_RODOVIA)
+
+
 ## Árvores e arbustos fora da cidade, sempre longe das pistas.
 func _mato() -> void:
 	var trilha: PackedVector2Array = PackedVector2Array(ESTRADA)
-	for i: int in 900:
-		var p: Vector2 = Vector2(_sorte.randf_range(-430, 430), _sorte.randf_range(-720, 390))
+	var eixo: PackedVector2Array = []
+	for p: Vector3 in rodovia:
+		eixo.append(Vector2(p.x, p.z))
+	for i: int in 2000:
+		var p: Vector2 = Vector2(_sorte.randf_range(-680, 680), _sorte.randf_range(-1020, 690))
 		if absf(p.x) < 12.0 or MANOBRAS.grow(5).has_point(p) or Rect2(-BORDA_X - 4, 15, BORDA_X * 2 + 8, 270).has_point(p) \
-				or Rect2(6, -128, 12, 18).has_point(p):
+				or Rect2(6, -128, 12, 18).has_point(p) or POSTO_DA_RODOVIA.grow(4).has_point(p) or absf(p.y - RUAS_Z[-1]) < 8.0 \
+				or (absf(p.y - RUAS_Z[-1]) < 40.0 and absf(p.x) > VILA.x - 4.0 and absf(p.x) < VILA.y + 4.0):
+			continue
+		var na_pista: bool = false
+		for q: Vector2 in eixo:
+			na_pista = na_pista or p.distance_squared_to(q) < 280.0
+		if na_pista:
 			continue
 		var perto: float = INF
 		for k: int in trilha.size() - 1:
@@ -661,7 +816,7 @@ func _mato() -> void:
 	_plantar("arvore", _arvores, 260.0)
 	_plantar("arbusto", _arbustos, 130.0)
 	for t: Transform3D in _arvores:
-		if absf(t.origin.x) < 340.0 and t.origin.z > -660.0 and t.origin.z < 330.0:
+		if MUNDO.has_point(Vector2(t.origin.x, t.origin.z)):
 			_cilindro_solido(t.origin, 0.16 * t.basis.get_scale().x, 2.5, CAMADA_PAREDE)
 	var c: Construtor = Construtor.new()
 	for s: float in [-1.0, 1.0]:
@@ -669,10 +824,10 @@ func _mato() -> void:
 		if s < 0:
 			_cerca(c, Vector3(x, NIVEL_MATO, 10), Vector3(x, NIVEL_MATO, -8))
 			_cerca(c, Vector3(x, NIVEL_MATO, -30), Vector3(x, NIVEL_MATO, -418))
-			_cerca(c, Vector3(x, NIVEL_MATO, -440), Vector3(x, NIVEL_MATO, FIM_AVENIDA))
+			_cerca(c, Vector3(x, NIVEL_MATO, -440), Vector3(x, NIVEL_MATO, FIM_AVENIDA + 8.0))
 		else:
 			_cerca(c, Vector3(x, NIVEL_MATO, 10), Vector3(x, NIVEL_MATO, -48))
-			_cerca(c, Vector3(x, NIVEL_MATO, -202), Vector3(x, NIVEL_MATO, FIM_AVENIDA))
+			_cerca(c, Vector3(x, NIVEL_MATO, -202), Vector3(x, NIVEL_MATO, FIM_AVENIDA + 8.0))
 	add_child(c.montar(_materiais))
 
 
@@ -696,7 +851,7 @@ func _plantar(nome: String, lugares: Array[Transform3D], alcance: float) -> void
 		foto.albedo_color = Color(0.62, 0.62, 0.62)
 		foto.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 		foto.alpha_scissor_threshold = 0.4
-		niveis = [[malha, 0.0, ARVORE_MEDIA], [load(LONGE + "arvore_media.res"), ARVORE_MEDIA, ARVORE_LONGE], [load(LONGE + "arvore_longe.res"), ARVORE_LONGE, 0.0]]
+		niveis = [[malha, 0.0, ARVORE_MEDIA], [load(LONGE + "arvore_media.res"), ARVORE_MEDIA, ARVORE_LONGE], [load(LONGE + "arvore_longe.res"), ARVORE_LONGE, ARVORE_FIM]]
 		for i: int in malha.get_surface_count():
 			if malha.surface_get_material(i).resource_name == "Folhas":
 				_vestir(niveis[1][0], "Folhas", malha.surface_get_material(i))
@@ -736,12 +891,12 @@ func _morros() -> void:
 	var st: SurfaceTool = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var voltas: int = 12
-	var gomos: int = 120
+	var gomos: int = 160
 	for j: int in voltas + 1:
 		var raio: float = 1.0 + 1.7 * j / voltas
 		for i: int in gomos + 1:
 			var a: float = i * TAU / gomos
-			var p: Vector3 = Vector3(cos(a) * 420.0 * raio, 0, -165.0 + sin(a) * 560.0 * raio)
+			var p: Vector3 = Vector3(cos(a) * 900.0 * raio, 0, -165.0 + sin(a) * 1120.0 * raio)
 			var n: float = ruido.get_noise_2d(p.x, p.z) * 0.5 + 0.5
 			p.y = -1.0 + smoothstep(0.0, 1.0, float(j) / voltas) * (40.0 + 230.0 * n * n) * (0.6 + 0.4 * sin(a * 3.0))
 			st.set_uv(Vector2(p.x, p.z) * 0.15)

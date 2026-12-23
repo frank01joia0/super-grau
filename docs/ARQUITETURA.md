@@ -21,8 +21,11 @@ Teclado / controle / toque ─► jogo.gd ─► Moto (RigidBody3D) ─► visua
 - **Contato roda-chão próprio.** Um raio por roda, com o contato calculado abaixo do
   cubo. A geometria continua certa com a moto empinada (o `VehicleBody3D` não serve).
 - **Passo fixo de 120 Hz** com Jolt e interpolação visual.
-- **Velocidade de jogo:** `Moto.IMPULSO` soma tração no centro de massa, só acima de 30 km/h e com a
+- **Velocidade de jogo:** `DadosMoto.impulso` multiplica a tração no centro de massa, só acima de 30 km/h e com a
   frente no chão. Assim a moto anda mais que a real sem mudar o grau.
+- **Manobra por botão** (`Moto.manobra`): pede uma velocidade de arfagem até o ângulo e aplica o torque que falta. É a
+  única força artificial na arfagem com a ajuda desligada. O raspadão usa o mesmo ângulo em todas as motos
+  (`Pontuacao.ANGULO_RASPAR`), para o servidor pontuar igual; a barra da rabeta foi feita para encostar nele.
 - **Aderência** = pneu × `friction` do material físico do piso.
 - **Moto = arquivo de dados** `DadosMoto`. As quatro motos usam o mesmo código.
 - **`TremDeForca`** (motor, embreagem, câmbio, roda) não usa nós e é testado sozinho.

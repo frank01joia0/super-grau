@@ -165,6 +165,18 @@ def faixa(n, rng, baixo, alto):
     return x / np.sqrt(np.mean(x ** 2))
 
 
+def raspa(rng):
+    """Aço arrastando no asfalto: chiado com ressonâncias da barra, falhando em pulos rápidos."""
+    n = SR * 2
+    x = faixa(n, rng, 1500, 9000)
+    f = np.fft.rfftfreq(n, 1 / SR)
+    tons = np.fft.rfft(x) * sum(g / (1 + ((f - c) / 60) ** 2) for c, g in [(1850, 3), (3100, 4), (4700, 3), (6900, 2)])
+    y = np.fft.irfft(tons, n)
+    x = x * .5 + y / np.sqrt(np.mean(y ** 2)) * .6 + faixa(n, rng, 120, 500) * .4
+    x *= np.clip(1 + .45 * faixa(n, rng, 8, 30), .25, 2)
+    gravar("raspa", x / np.sqrt(np.mean(x ** 2)) * .14, True)
+
+
 def comuns():
     rng = np.random.default_rng(99)
     rms = lambda x, v: x / np.sqrt(np.mean(x ** 2)) * v
@@ -177,7 +189,8 @@ def comuns():
     y = x[forte:forte + int(1.1 * SR)].copy()
     y *= np.minimum(np.arange(len(y)) / 60, 1) * np.linspace(1, 0, len(y)) ** 1.2
     gravar("batida", y / np.abs(y).max() * .9, False)
-    # Sem gravação livre adequada, estes quatro são sintetizados.
+    raspa(rng)
+    # Sem gravação livre adequada, estes quatro e `raspa` são sintetizados.
     n = SR * 2
     gravar("vento", rms(faixa(n, rng, 60, 550) * (1 + .25 * faixa(n, rng, .7, 3)), .16), True)
     t = np.arange(SR) / SR

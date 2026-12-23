@@ -10,10 +10,17 @@ enum Tipo { ALAVANCA, BOTAO }
 ## Tipo, tamanho em pontos, texto. O nome da peça é o da ação, menos `guidao`, que junta direção e corpo.
 const PECAS: Dictionary[String, Array] = {
 	"guidao": [Tipo.ALAVANCA, Vector2(210, 210), ""],
+	"esquerda": [Tipo.BOTAO, Vector2(130, 130), ""],
+	"direita": [Tipo.BOTAO, Vector2(130, 130), ""],
+	"corpo_tras": [Tipo.BOTAO, Vector2(84, 84), "CORPO"],
+	"corpo_frente": [Tipo.BOTAO, Vector2(84, 84), "CORPO"],
 	"acelerador": [Tipo.BOTAO, Vector2(150, 150), "GÁS"],
 	"freio_dianteiro": [Tipo.BOTAO, Vector2(120, 120), "FREIO D"],
 	"freio_traseiro": [Tipo.BOTAO, Vector2(120, 120), "FREIO T"],
 	"embreagem": [Tipo.BOTAO, Vector2(120, 120), "EMBR."],
+	"grau": [Tipo.BOTAO, Vector2(112, 112), "GRAU"],
+	"rl": [Tipo.BOTAO, Vector2(112, 112), "RL"],
+	"re": [Tipo.BOTAO, Vector2(112, 112), "RÉ"],
 	"subir_marcha": [Tipo.BOTAO, Vector2(92, 92), "+"],
 	"descer_marcha": [Tipo.BOTAO, Vector2(92, 92), "−"],
 	"partida": [Tipo.BOTAO, Vector2(150, 80), "PARTIDA"],
@@ -23,6 +30,8 @@ const PECAS: Dictionary[String, Array] = {
 	"seta_esquerda": [Tipo.BOTAO, Vector2(80, 60), "<"],
 	"seta_direita": [Tipo.BOTAO, Vector2(80, 60), ">"],
 }
+## Setas do modo sem alavanca, e para onde cada uma aponta (graus).
+const SETAS: Dictionary[String, float] = {"esquerda": 180.0, "direita": 0.0, "corpo_tras": 90.0, "corpo_frente": -90.0}
 const EIXOS_GUIDAO: Array[String] = ["esquerda", "direita", "corpo_tras", "corpo_frente"]
 const FOLGA_DIRECAO: float = 0.08
 ## Maior que a da direção, para o polegar não mover o corpo sem querer.
@@ -39,6 +48,9 @@ const FONTE: Font = preload("res://interface/fontes/BarlowCondensed-ExtraBoldIta
 const CORES: Dictionary[String, Color] = {
 	"acelerador": Color(1.0, 0.76, 0.1, 0.9), "freio_dianteiro": Color(1.0, 0.36, 0.27, 0.9), "freio_traseiro": Color(1.0, 0.36, 0.27, 0.9),
 }
+
+## Peças com desenho de moto, e quanto ela está empinada (graus).
+const DESENHOS: Dictionary[String, float] = {"grau": 38.0, "rl": -32.0, "re": 0.0}
 
 @export var moto: Moto
 ## Com um destes aberto, a tela é do menu. Em sala o jogo não pausa, então é preciso soltar tudo.
@@ -92,7 +104,7 @@ func _process(_delta: float) -> void:
 func _physics_process(delta: float) -> void:
 	if ajustando or not visible:
 		return
-	if Controles.por_inclinacao:
+	if Controles.direcao == Controles.Direcao.INCLINACAO:
 		var alvo: float = direcao_da_inclinacao(Input.get_accelerometer())
 		_lateral = lerpf(_lateral, alvo, 1.0 - exp(-14.0 * delta))
 		_eixo("esquerda", "direita", _lateral)
@@ -143,11 +155,15 @@ func area(peca: String) -> Rect2:
 
 
 func aparece(peca: String) -> bool:
+	if peca == "guidao" or peca in SETAS:
+		return (peca == "guidao") != (Controles.direcao == Controles.Direcao.SETAS)
 	if ajustando:
 		return true
 	match peca:
 		"subir_marcha", "descer_marcha":
 			return moto.trem.modo != TremDeForca.Modo.AUTOMATICO
+		"re":
+			return not moto.caido and moto.velocidade() < 2.0
 		"partida":
 			return not moto.trem.ligado and not moto.caido
 	return true
@@ -202,6 +218,12 @@ func _arrastar(dedo: int, onde: Vector2) -> void:
 			Controles.toque[_dedos[dedo]] = Vector3(centro.x, centro.y, Controles.toque[_dedos[dedo]].z)
 	elif dedo in _dedos and PECAS[_dedos[dedo]][0] != Tipo.BOTAO:
 		_mover(_dedos[dedo], onde)
+	elif _dedos.get(dedo, "") in SETAS:
+		# O polegar escorrega de uma seta para a outra sem levantar.
+		var nova: String = _peca_em(onde)
+		if nova in SETAS and nova != _dedos[dedo]:
+			_soltar(dedo)
+			_apertar(dedo, onde)
 	_posicoes[dedo] = onde
 
 
@@ -246,7 +268,7 @@ func _peca_em(onde: Vector2) -> String:
 func _mover(peca: String, onde: Vector2) -> void:
 	var r: Rect2 = area(peca)
 	_alavanca = ((onde - r.get_center()) / (r.size.x * 0.5)).limit_length(1.0)
-	if not Controles.por_inclinacao:
+	if Controles.direcao != Controles.Direcao.INCLINACAO:
 		_eixo("esquerda", "direita", _com_folga(_alavanca.x, FOLGA_DIRECAO))
 	_eixo("corpo_frente", "corpo_tras", _com_folga(_alavanca.y, FOLGA_CORPO))
 
@@ -334,7 +356,46 @@ func _draw() -> void:
 		if valor > 0.0:
 			r = r.grow(-r.size.x * 0.03)
 		draw_style_box(caixa, r)
+		var tinta: Color = Color(0.06, 0.07, 0.09) if valor > 0.0 else Color(1, 1, 1, 0.95)
+		if peca in SETAS:
+			var meio: Vector2 = r.get_center() - Vector2(0, 0 if PECAS[peca][2] == "" else r.size.y * 0.12)
+			var ponta: Vector2 = Vector2.from_angle(deg_to_rad(SETAS[peca])) * r.size.x * 0.24
+			draw_colored_polygon(PackedVector2Array([meio + ponta, meio - ponta * 0.7 + ponta.orthogonal(), meio - ponta * 0.7 - ponta.orthogonal()]), tinta)
+			var letra: int = roundi(17.0 * Controles.toque[peca].z)
+			draw_string(FONTE, Vector2(r.position.x, r.end.y - r.size.y * 0.17), PECAS[peca][2], HORIZONTAL_ALIGNMENT_CENTER, r.size.x, letra, tinta)
+			continue
+		if peca in DESENHOS:
+			_desenhar_moto(peca, r, tinta)
+			continue
 		var texto: String = PECAS[peca][2]
 		var corpo: int = roundi((50.0 if texto.length() == 1 else (34.0 if peca == "acelerador" else 25.0)) * Controles.toque[peca].z)
-		draw_string(FONTE, Vector2(r.position.x, r.get_center().y + corpo * 0.35), texto, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, corpo,
-			Color(0.06, 0.07, 0.09) if valor > 0.0 else Color(1, 1, 1, 0.95))
+		draw_string(FONTE, Vector2(r.position.x, r.get_center().y + corpo * 0.35), texto, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, corpo, tinta)
+
+
+## Moto de perfil, virada para a direita, apoiada na roda que fica no chão.
+func _desenhar_moto(peca: String, r: Rect2, cor: Color) -> void:
+	var u: float = r.size.x / 112.0
+	var graus: float = DESENHOS[peca]
+	var traseira: Vector2 = Vector2(-20, 0)
+	var dianteira: Vector2 = Vector2(20, 0)
+	var apoio: Vector2 = dianteira if graus < 0.0 else traseira
+	var chao: Vector2 = r.get_center() + Vector2(0, 10) * u
+	# A roda de apoio fica um pouco para o lado, para a moto caber no meio.
+	var pivo: Vector2 = chao + Vector2(signf(-graus) * 13.0 if graus != 0.0 else apoio.x, 0) * u
+	draw_set_transform_matrix(Transform2D(deg_to_rad(-graus), Vector2(u, u), 0.0, pivo) * Transform2D(0.0, -apoio))
+	for roda: Vector2 in [traseira, dianteira]:
+		draw_arc(roda, 9.0, 0.0, TAU, 24, cor, 3.5, true)
+	draw_colored_polygon(PackedVector2Array([Vector2(-27, -17), Vector2(-6, -15), Vector2(9, -20), Vector2(14, -14), Vector2(6, -3), Vector2(-8, -2)]), cor)
+	draw_line(dianteira, Vector2(11, -23), cor, 3.0, true)
+	draw_line(traseira, Vector2(-4, -6), cor, 3.0, true)
+	# Piloto: tronco, braço e capacete.
+	draw_line(Vector2(-10, -16), Vector2(-3, -31), cor, 6.0, true)
+	draw_line(Vector2(-3, -30), Vector2(11, -23), cor, 3.0, true)
+	draw_circle(Vector2(1, -38), 6.0, cor)
+	draw_set_transform(r.get_center(), 0.0, Vector2(u, u))
+	draw_line(Vector2(-34, 21), Vector2(34, 21), cor, 2.0, true)
+	if peca == "re":
+		draw_line(Vector2(-22, -30), Vector2(-38, -30), cor, 4.0, true)
+		draw_colored_polygon(PackedVector2Array([Vector2(-46, -30), Vector2(-36, -37), Vector2(-36, -23)]), cor)
+	draw_string(FONTE, Vector2(-56, 40), PECAS[peca][2], HORIZONTAL_ALIGNMENT_CENTER, 112.0, 19, cor)
+	draw_set_transform(Vector2.ZERO)

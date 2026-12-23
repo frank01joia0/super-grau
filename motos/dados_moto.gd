@@ -40,6 +40,9 @@ extends Resource
 ## Momentos de inércia: X arfagem, Y guinada, Z rolagem (kg.m²).
 @export var inercia: Vector3
 @export var arrasto_cda: float
+## Tração em relação à real, para acertar a velocidade do jogo. Só entra andando e com a frente
+## no chão: na saída ou no grau ela mudaria a força que levanta a moto.
+@export var impulso: float
 ## Quanto o piloto desloca o próprio peso para a frente ou para trás (m).
 @export var alcance_corpo: float
 

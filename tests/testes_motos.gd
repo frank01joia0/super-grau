@@ -2,7 +2,7 @@ extends "res://tests/testes_manobras.gd"
 ## As quatro motos: números de cada uma e se a diferença entre elas é clara.
 
 const FINAL_KMH: Dictionary[String, Array] = {
-	"cg_150": [110, 130], "sahara_300": [135, 160], "xj6": [200, 230], "s1000rr": [275, 315],
+	"cg_150": [110, 130], "sahara_300": [135, 160], "xj6": [190, 220], "s1000rr": [255, 285],
 }
 
 var _medidas: Dictionary[String, Dictionary] = {}

@@ -10,7 +10,7 @@ var _toque: Toque
 func _ready() -> void:
 	Partida.no_menu = false
 	Controles.toque = Controles.TOQUE_PADRAO.duplicate()
-	Controles.por_inclinacao = false
+	Controles.direcao = Controles.Direcao.ALAVANCA
 	Controles.moto = "cg_150"
 	Controles.modo_cambio = TremDeForca.Modo.SEMIAUTOMATICO
 	_jogo = (load("res://pista/jogo.tscn") as PackedScene).instantiate() as Node3D
@@ -19,6 +19,7 @@ func _ready() -> void:
 	_toque = _jogo.get_node("CamadaToque/Toque") as Toque
 	await _passos(30)
 	await _dedos()
+	await _setas_e_freios()
 	await _pausa()
 	await _ajuste()
 	_opcoes()
@@ -27,7 +28,7 @@ func _ready() -> void:
 	_jogo.free()
 	# O som precisa de um instante para soltar os laços.
 	await _quadros(1)
-	OS.delay_msec(150)
+	OS.delay_msec(300)
 	await _quadros(1)
 	get_tree().quit(1 if _falhas > 0 else 0)
 
@@ -54,12 +55,48 @@ func _dedos() -> void:
 	_soltar(0)
 	await _passos(60)
 	_conferir("soltar zera tudo", _moto.acelerador == 0.0 and _moto.corpo == 0.0, "")
+	_conferir("ré aparece com a moto parada", _toque.aparece("re"), "")
+	for caso: Array in [["grau", 1], ["rl", -1]]:
+		_tocar(0, _centro(caso[0]))
+		await _passos(3)
+		_conferir("botão %s pede a manobra" % caso[0], _moto.manobra == caso[1], "")
+		_soltar(0)
+		await _passos(3)
+	_conferir("soltar larga a manobra", _moto.manobra == 0, "")
+	await _passos(240)
 	var marcha: int = _moto.trem.marcha
 	_tocar(0, _toque.area("subir_marcha").get_center())
 	await _passos(3)
 	_soltar(0)
 	await _passos(3)
 	_conferir("botão sobe a marcha uma vez", _moto.trem.marcha != marcha, "%d para %d" % [marcha, _moto.trem.marcha])
+
+
+func _setas_e_freios() -> void:
+	Controles.direcao = Controles.Direcao.SETAS
+	_conferir("setas ficam no lugar da alavanca", _toque.aparece("esquerda") and _toque.aparece("corpo_tras") and not _toque.aparece("guidao"), "")
+	_tocar(0, _centro("esquerda"))
+	await _passos(3)
+	_conferir("seta vira à esquerda", _moto.direcao == -1.0, "%.1f" % _moto.direcao)
+	_arrastar(0, _centro("direita"))
+	await _passos(3)
+	_conferir("escorregar o dedo troca de seta", _moto.direcao == 1.0, "%.1f" % _moto.direcao)
+	_tocar(1, _centro("corpo_tras"))
+	await _passos(3)
+	_conferir("corpo atrás pelo botão", _moto.corpo == -1.0, "")
+	_soltar(0)
+	_soltar(1)
+	await _passos(3)
+	_conferir("soltar as setas zera", _moto.direcao == 0.0 and _moto.corpo == 0.0, "")
+	Controles.direcao = Controles.Direcao.ALAVANCA
+	var onde: Vector2 = _centro("freio_dianteiro")
+	Controles.inverter_freios()
+	_tocar(0, onde)
+	await _passos(30)
+	_conferir("freios invertidos: o da direita é o traseiro", _moto.freio_traseiro == 1.0 and _moto.freio_dianteiro == 0.0, "")
+	_soltar(0)
+	Controles.inverter_freios()
+	await _passos(30)
 
 
 func _pausa() -> void:
@@ -94,12 +131,12 @@ func _ajuste() -> void:
 
 func _opcoes() -> void:
 	var caminho: String = "user://teste_toque.cfg"
-	Controles.por_inclinacao = true
+	Controles.direcao = Controles.Direcao.SETAS
 	Controles.salvar(caminho)
 	Controles.toque = Controles.TOQUE_PADRAO.duplicate()
-	Controles.por_inclinacao = false
+	Controles.direcao = Controles.Direcao.ALAVANCA
 	Controles.carregar(caminho)
-	_conferir("ajuste e opções são salvos", absf(Controles.toque["embreagem"].z - 1.5) < 0.01 and Controles.por_inclinacao, "")
+	_conferir("ajuste e opções são salvos", absf(Controles.toque["embreagem"].z - 1.5) < 0.01 and Controles.direcao == Controles.Direcao.SETAS, "")
 	var ruim: ConfigFile = ConfigFile.new()
 	ruim.set_value("toque", "pausa", Vector3(9, -4, 99))
 	ruim.set_value("toque", "acelerador", "x")

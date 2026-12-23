@@ -13,6 +13,9 @@ const MEDIA: float = 16.0
 const LONGE: float = 45.0
 const PASTA_LONGE: String = "res://modelos/longe/"
 const PISCA: float = 0.7
+## Barra de raspar: distância do cubo traseiro para cima e para trás. Encosta no chão junto com Pontuacao.ANGULO_RASPAR.
+const BARRA: Vector2 = Vector2(0.28, 0.4)
+const ALCANCE_BARRA: float = 0.37
 const PLACA: String = "GRA0U26"
 
 var _pecas: Dictionary[String, Node3D] = {}
@@ -37,6 +40,7 @@ func _ready() -> void:
 		if no is MeshInstance3D:
 			_separar_materiais(no as MeshInstance3D)
 	_criar_niveis(modelo)
+	_criar_barra(modelo, dados)
 	_materiais["Corrente"].albedo_texture = _textura_corrente()
 	_materiais["Corrente"].albedo_color = Color.WHITE
 	for nome: String in ["AmortecedorC", "AmortecedorD", "AmortecedorE"]:
@@ -60,6 +64,33 @@ func _ready() -> void:
 	_materiais["Lanterna"].emission = Color(1, 0.03, 0.02)
 	for nome: String in ["PiscaE", "PiscaD"]:
 		_materiais[nome].emission = Color(1, 0.45, 0.02)
+
+
+## Peça que as motos de grau usam para apoiar a rabeta sem quebrar a lanterna.
+func _criar_barra(modelo: Node3D, dados: DadosMoto) -> void:
+	var aco: StandardMaterial3D = StandardMaterial3D.new()
+	aco.albedo_color = Color(0.45, 0.46, 0.48)
+	aco.metallic = 0.8
+	aco.roughness = 0.4
+	var cubo: Vector3 = Vector3(0, dados.raio_traseiro, dados.entre_eixos / 2.0)
+	var ponta: Vector3 = cubo + Vector3(0, BARRA.x, BARRA.y - 0.012)
+	var banco: Vector3 = Vector3(0, dados.altura_banco - 0.06, cubo.z + 0.05)
+	var lado: Vector3 = Vector3(0.1, 0, 0)
+	for ponto_a_ponto: Array in [[ponta - lado, ponta + lado], [ponta - lado, banco - lado], [ponta + lado, banco + lado]]:
+		var tubo: CylinderMesh = CylinderMesh.new()
+		var ate: Vector3 = (ponto_a_ponto[1] as Vector3) - (ponto_a_ponto[0] as Vector3)
+		tubo.top_radius = 0.012
+		tubo.bottom_radius = 0.012
+		tubo.height = ate.length()
+		tubo.radial_segments = 8
+		tubo.rings = 1
+		tubo.material = aco
+		var no: MeshInstance3D = MeshInstance3D.new()
+		no.mesh = tubo
+		no.position = ((ponto_a_ponto[0] as Vector3) + (ponto_a_ponto[1] as Vector3)) / 2.0
+		no.quaternion = Quaternion(Vector3.UP, ate.normalized())
+		modelo.add_child(no)
+		Qualidade.alcance(no, 0.0, MEDIA)
 
 
 func pintar() -> void:

@@ -37,6 +37,7 @@ Gravações do [Freesound](https://freesound.org), originais em `ferramentas/gra
 | 218301 | SpliceSound | pneu na terra | `terra` |
 | 426021 | HoBoTrails | batida | `batida` |
 
+`raspa`, `vento`, `partida`, `troca` e `estouro` são sintetizados em `ferramentas/gerar_sons.py`.
 As gravações são de motos parecidas, não dos quatro modelos do jogo.
 
 ## Programas

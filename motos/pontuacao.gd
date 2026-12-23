@@ -12,6 +12,9 @@ const TOLERANCIA_TOQUE: float = 0.12
 const INCLINACAO_CURVA: float = deg_to_rad(6.0)
 ## Velocidade de arfagem (rad/s) até a qual o pouso conta como limpo.
 const POUSO_LIMPO_MAX: float = 1.3
+## Raspadão: daqui para cima a rabeta encosta no chão, em todas as motos.
+const ANGULO_RASPAR: float = deg_to_rad(75.0)
+const BONUS_RASPAR: float = 3.0
 const PONTOS_TROCA: float = 50.0
 const BONUS_CURVA: float = 1.5
 const BONUS_POUSO: float = 1.5
@@ -25,6 +28,7 @@ var distancia: float = 0.0
 var angulo_max: float = 0.0
 var trocas: int = 0
 var pontos: float = 0.0
+var raspou: bool = false
 var total: int = 0
 var recorde: int = 0
 
@@ -64,6 +68,9 @@ func avancar(passo: float, frente_no_chao: bool, tras_no_chao: bool, angulo: flo
 		var ganho: float = (20.0 + graus + v) * passo
 		if absf(inclinacao) > INCLINACAO_CURVA:
 			ganho *= BONUS_CURVA
+		if angulo > ANGULO_RASPAR - deg_to_rad(1.0):
+			ganho *= BONUS_RASPAR
+			raspou = true
 		pontos += ganho
 		if marcha > 0 and marcha != _marcha:
 			trocas += 1
@@ -88,6 +95,7 @@ func _comecar(novo: Tipo, marcha: int) -> void:
 	angulo_max = 0.0
 	trocas = 0
 	pontos = 0.0
+	raspou = false
 	_marcha = marcha
 	_tempo_toque = 0.0
 

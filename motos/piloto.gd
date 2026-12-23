@@ -20,6 +20,8 @@ const PECAS: Array[Array] = [
 const CAMADA_RAGDOLL: int = 4
 const MASCARA_RAGDOLL: int = 3
 const PARADO: float = 0.8
+## Quanto a moto anda enquanto um pé fica no chão (m).
+const PASSO_RE: float = 0.32
 
 ## Para a câmera nos olhos não ver o capacete por dentro.
 var sem_cabeca: bool = false
@@ -33,6 +35,9 @@ var _repouso: Dictionary[String, Transform3D] = {}
 var _giro: Dictionary[String, Basis] = {}
 var _lugar: Dictionary[String, Vector3] = {}
 var _pe_no_chao: float = 1.0
+## Andando para trás: 0 parado, 1 com os dois pés; e onde está a passada, em ciclos.
+var _recuo: float = 0.0
+var _passada: float = 0.0
 var _curva: float = 0.0
 var _ragdoll: Node3D
 var _corpos: Array[RigidBody3D] = []
@@ -89,8 +94,13 @@ func _physics_process(delta: float) -> void:
 		_modelo.top_level = false
 		_modelo.transform = Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)
 		_modelo.reset_physics_interpolation()
-	var parado: bool = absf(_moto.velocidade()) < PARADO and _moto.dianteira.no_chao and _moto.traseira.no_chao
-	_pe_no_chao = move_toward(_pe_no_chao, 1.0 if parado else 0.0, delta * 3.0)
+	var v: float = _moto.velocidade()
+	var no_chao: bool = _moto.dianteira.no_chao and _moto.traseira.no_chao
+	# Vale também para a moto dos outros, da qual só chega a velocidade.
+	var recuando: bool = no_chao and v < -0.25 and v > -2.0
+	_pe_no_chao = move_toward(_pe_no_chao, 1.0 if recuando or (no_chao and absf(v) < PARADO) else 0.0, delta * 3.0)
+	_recuo = move_toward(_recuo, 1.0 if recuando else 0.0, delta * 4.0)
+	_passada = fposmod(_passada - v * delta / (PASSO_RE * 2.0), 1.0) if recuando else _passada
 	# Para que lado fica "em cima", visto da moto: o tronco cai para dentro da curva e a cabeça fica em pé.
 	var cima: Vector3 = _moto.global_basis.inverse() * Vector3.UP
 	_curva = lerpf(_curva, clampf(cima.x, -0.7, 0.7), 1.0 - exp(-8.0 * delta))
@@ -154,9 +164,14 @@ func _perna(lado: String) -> void:
 	var s: float = -1.0 if lado == "l" else 1.0
 	var apoio: Vector3 = _visual.ponto("PedaleiraE" if lado == "l" else "PedaleiraD") + Vector3(s * 0.01, 0.092, 0.1)
 	var joelho: Vector3 = Vector3(s * 0.3, 0.3, -1)
-	if lado == "l":
-		var chao: Vector3 = Vector3(-0.31, _repouso["foot_l"].origin.y, 0.02)
-		apoio = apoio.lerp(chao, _pe_no_chao) + Vector3(-0.08, 0.05, 0) * sin(_pe_no_chao * PI)
+	var descido: float = _pe_no_chao if lado == "l" else minf(_pe_no_chao, _recuo)
+	if descido > 0.0:
+		var chao: Vector3 = Vector3(s * 0.31, _repouso["foot_" + lado].origin.y, 0.02)
+		# Meio ciclo fincado, empurrando; meio ciclo no ar, voltando para trás.
+		var fase: float = fposmod(_passada + (0.0 if lado == "l" else 0.5), 1.0) * 2.0
+		var ida: float = fase if fase < 1.0 else 2.0 - fase
+		chao += Vector3(0, 0.07 * sin(maxf(fase - 1.0, 0.0) * PI), PASSO_RE * (0.5 - ida)) * _recuo
+		apoio = apoio.lerp(chao, descido) + Vector3(s * 0.08, 0.05, 0) * sin(descido * PI)
 	var pisada: float = _moto.freio_traseiro * 0.14 if lado == "r" else 0.0
 	_membro("thigh_" + lado, "calf_" + lado, "foot_" + lado, "pelvis", apoio, joelho, Basis(Vector3.RIGHT, -pisada))
 
@@ -219,12 +234,20 @@ func _fechar_mao(lado: String) -> void:
 
 
 func _virar_ragdoll() -> void:
+	# Caiu de novo antes de o boneco da queda anterior sair.
+	if _ragdoll:
+		_ragdoll.queue_free()
+		_corpos.clear()
 	_ragdoll = Node3D.new()
 	# O sinal chega no meio do passo de física, quando não se pode criar corpos.
-	_montar_ragdoll.call_deferred(_ragdoll, _moto.linear_velocity, _moto.angular_velocity)
+	_montar_ragdoll.call_deferred(_moto.linear_velocity, _moto.angular_velocity)
 
 
-func _montar_ragdoll(raiz: Node3D, velocidade: Vector3, giro: Vector3) -> void:
+func _montar_ragdoll(velocidade: Vector3, giro: Vector3) -> void:
+	var raiz: Node3D = _ragdoll
+	# Levantou antes de o boneco ficar pronto, ou ele já foi montado.
+	if raiz == null or raiz.is_inside_tree():
+		return
 	_moto.get_parent().add_child(raiz)
 	var centro: Vector3 = _moto.to_global(_moto.center_of_mass)
 	_encaixes.clear()

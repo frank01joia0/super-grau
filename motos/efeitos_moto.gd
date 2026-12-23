@@ -43,6 +43,11 @@ func _physics_process(_delta: float) -> void:
 	var chao: Vector3 = _moto.to_global(roda.cubo_estendido) + Vector3.DOWN * (roda.raio - 0.15)
 	_soltar(_poeira, ligar_poeira, chao)
 	_soltar(_fumaca, ligar_fumaca, chao)
+	if _moto.raspando():
+		# Atrás do pneu, onde a barra da rabeta encosta.
+		var atras: Vector3 = _moto.global_basis.z.slide(Vector3.UP).normalized() * VisualMoto.ALCANCE_BARRA
+		_soltar(_faisca, not _moto.traseira.na_terra and _moto.linear_velocity.length() > 1.0, chao + atras + Vector3.DOWN * 0.13)
+		return
 	_soltar(_faisca, _moto.caido and _moto.visible and not _moto.traseira.na_terra and _moto.linear_velocity.length() > VELOCIDADE_FAISCA
 		and _moto.global_position.y < 0.8, _moto.global_position + Vector3.UP * 0.05)
 

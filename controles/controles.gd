@@ -9,11 +9,17 @@ signal vista_alterada
 signal cor_alterada
 signal video_alterado
 
+## Como virar na tela de toque.
+enum Direcao { ALAVANCA, SETAS, INCLINACAO }
+
 enum Vista { ATRAS, OLHOS, LADO }
 
 const ARQUIVO: String = "user://controles.cfg"
 const NOMES_VISTA: Dictionary[Vista, String] = {
 	Vista.ATRAS: "terceira pessoa", Vista.OLHOS: "primeira pessoa", Vista.LADO: "lateral",
+}
+const NOMES_DIRECAO: Dictionary[Direcao, String] = {
+	Direcao.ALAVANCA: "alavanca", Direcao.SETAS: "duas setas", Direcao.INCLINACAO: "inclinar o aparelho",
 }
 const NOMES: Dictionary[String, String] = {
 	"acelerador": "Acelerador",
@@ -24,6 +30,9 @@ const NOMES: Dictionary[String, String] = {
 	"corpo_frente": "Corpo à frente",
 	"corpo_tras": "Corpo atrás",
 	"embreagem": "Embreagem",
+	"grau": "Fazer grau",
+	"rl": "Fazer RL",
+	"re": "Ré com os pés",
 	"subir_marcha": "Subir marcha",
 	"descer_marcha": "Descer marcha",
 	"partida": "Partida",
@@ -45,6 +54,9 @@ const TECLAS_PADRAO: Dictionary[String, int] = {
 	"corpo_frente": KEY_UP,
 	"corpo_tras": KEY_DOWN,
 	"embreagem": KEY_SHIFT,
+	"grau": KEY_G,
+	"rl": KEY_V,
+	"re": KEY_B,
 	"subir_marcha": KEY_E,
 	"descer_marcha": KEY_Q,
 	"partida": KEY_F,
@@ -67,6 +79,9 @@ const CONTROLE_PADRAO: Dictionary[String, Array] = {
 	"corpo_frente": [JOY_AXIS_LEFT_Y, -1],
 	"corpo_tras": [JOY_AXIS_LEFT_Y, 1],
 	"embreagem": [JOY_AXIS_RIGHT_Y, 1],
+	"grau": [JOY_AXIS_RIGHT_X, -1],
+	"rl": [JOY_AXIS_RIGHT_X, 1],
+	"re": [JOY_BUTTON_LEFT_STICK],
 	"subir_marcha": [JOY_BUTTON_RIGHT_SHOULDER],
 	"descer_marcha": [JOY_BUTTON_LEFT_SHOULDER],
 	"partida": [JOY_BUTTON_Y],
@@ -89,6 +104,7 @@ const NOMES_BOTOES: Dictionary[int, String] = {
 	JOY_BUTTON_A: "A / ✕", JOY_BUTTON_B: "B / ○", JOY_BUTTON_DPAD_UP: "Direcional ↑", JOY_BUTTON_DPAD_DOWN: "Direcional ↓",
 	JOY_BUTTON_DPAD_RIGHT: "Direcional →", JOY_BUTTON_DPAD_LEFT: "Direcional ←", JOY_BUTTON_X: "X / □", JOY_BUTTON_Y: "Y / △",
 	JOY_BUTTON_BACK: "Select", JOY_BUTTON_START: "Start",
+	JOY_BUTTON_LEFT_STICK: "Analógico esq. (apertar)",
 	JOY_BUTTON_LEFT_SHOULDER: "LB / L1", JOY_BUTTON_RIGHT_SHOULDER: "RB / R1",
 }
 const NOMES_EIXOS: Dictionary[int, String] = {
@@ -103,6 +119,9 @@ const TOQUE_PADRAO: Dictionary[String, Vector3] = {
 	"subir_marcha": Vector3(0.96, 0.52, 1), "descer_marcha": Vector3(0.86, 0.6, 1),
 	"partida": Vector3(0.5, 0.62, 1), "reiniciar": Vector3(0.13, 0.03, 1), "pausa": Vector3(0.03, 0.03, 1),
 	"camera": Vector3(0.235, 0.03, 1),
+	"grau": Vector3(0.73, 0.9, 1), "rl": Vector3(0.73, 0.68, 1), "re": Vector3(0.28, 0.68, 1),
+	"esquerda": Vector3(0.055, 0.86, 1), "direita": Vector3(0.175, 0.86, 1),
+	"corpo_tras": Vector3(0.055, 0.63, 1), "corpo_frente": Vector3(0.15, 0.63, 1),
 	"seta_esquerda": Vector3(0.03, 0.18, 1), "seta_direita": Vector3(0.1, 0.18, 1),
 }
 
@@ -122,7 +141,7 @@ var nome: String = "Piloto"
 var servidor: String = ""
 
 var toque: Dictionary[String, Vector3] = TOQUE_PADRAO.duplicate()
-var por_inclinacao: bool = false
+var direcao: Direcao = Direcao.ALAVANCA
 var vibracao: bool = true
 ## Vale o último aparelho usado: tela, teclado ou controle.
 var usando_toque: bool = OS.has_feature("mobile")
@@ -205,6 +224,13 @@ func proxima_moto(passo: int = 1) -> void:
 	moto_alterada.emit()
 
 
+## Troca o lugar dos dois freios na tela.
+func inverter_freios() -> void:
+	var antes: Vector3 = toque["freio_dianteiro"]
+	toque["freio_dianteiro"] = toque["freio_traseiro"]
+	toque["freio_traseiro"] = antes
+
+
 func salvar_opcoes() -> void:
 	var erro: Error = salvar()
 	if erro != OK:
@@ -281,7 +307,7 @@ func salvar(caminho: String = ARQUIVO) -> Error:
 		arquivo.set_value("cores", id, cores[id])
 	arquivo.set_value("opcoes", "nome", nome)
 	arquivo.set_value("opcoes", "servidor", servidor)
-	arquivo.set_value("opcoes", "por_inclinacao", por_inclinacao)
+	arquivo.set_value("opcoes", "direcao", direcao)
 	arquivo.set_value("opcoes", "vibracao", vibracao)
 	for peca: String in TOQUE_PADRAO:
 		arquivo.set_value("toque", peca, toque[peca])
@@ -323,7 +349,12 @@ func carregar(caminho: String) -> void:
 			cores[id_cor] = escolhida
 	nome = Salas.limpar_nome(str(arquivo.get_value("opcoes", "nome", nome)))
 	servidor = str(arquivo.get_value("opcoes", "servidor", servidor))
-	por_inclinacao = arquivo.get_value("opcoes", "por_inclinacao", false) == true
+	var virar: Variant = _lido(arquivo, "opcoes", "direcao")
+	if virar is int and NOMES_DIRECAO.has(virar):
+		direcao = virar as Direcao
+	elif arquivo.get_value("opcoes", "por_inclinacao", false) == true:
+		# Até a versão 1.1.
+		direcao = Direcao.INCLINACAO
 	vibracao = arquivo.get_value("opcoes", "vibracao", true) == true
 	for peca: String in TOQUE_PADRAO:
 		var ajuste: Variant = _lido(arquivo, "toque", peca)

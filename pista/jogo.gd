@@ -105,6 +105,8 @@ func _physics_process(delta: float) -> void:
 	_moto.freio_traseiro = Controles.ler("freio_traseiro", _moto.freio_traseiro, 5.0, 10.0, delta)
 	_moto.direcao = Input.get_axis("esquerda", "direita")
 	_moto.corpo = Input.get_axis("corpo_tras", "corpo_frente")
+	_moto.manobra = int(Input.is_action_pressed("grau")) - int(Input.is_action_pressed("rl"))
+	_moto.re = Input.is_action_pressed("re")
 
 	var trem: TremDeForca = _moto.trem
 	trem.manete = Controles.ler("embreagem", trem.manete, 10.0, 1.6, delta)
@@ -148,4 +150,6 @@ func _soltar_comandos() -> void:
 	_moto.direcao = 0.0
 	_moto.corpo = 0.0
 	_moto.trem.manete = 0.0
+	_moto.manobra = 0
+	_moto.re = false
 	_moto.trem.partida = false

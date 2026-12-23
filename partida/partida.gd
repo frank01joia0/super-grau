@@ -255,13 +255,14 @@ func instrucao() -> String:
 
 func _nomes() -> Dictionary[String, String]:
 	var toque: bool = Controles.usando_toque
+	var como: String = "o botão CORPO" if Controles.direcao == Controles.Direcao.SETAS else "a alavanca"
 	return {
 		"gas": Controles.nome_entrada("acelerador"),
 		"freio_d": Controles.nome_entrada("freio_dianteiro"),
 		"freio_t": Controles.nome_entrada("freio_traseiro"),
 		"embreagem": Controles.nome_entrada("embreagem"),
-		"tras": "a alavanca para baixo" if toque else Controles.nome_entrada("corpo_tras"),
-		"frente": "a alavanca para cima" if toque else Controles.nome_entrada("corpo_frente"),
+		"tras": como + " para baixo" if toque else Controles.nome_entrada("corpo_tras"),
+		"frente": como + " para cima" if toque else Controles.nome_entrada("corpo_frente"),
 	}
 
 

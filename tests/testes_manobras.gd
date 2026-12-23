@@ -31,7 +31,7 @@ func _encerrar() -> void:
 	if is_instance_valid(_moto):
 		_moto.free()
 	await get_tree().process_frame
-	OS.delay_msec(150)
+	OS.delay_msec(300)
 	await get_tree().process_frame
 	get_tree().quit(mini(_falhas, 1))
 
@@ -43,6 +43,7 @@ func _pontuacao() -> void:
 	_conferir("mais tempo vale mais", _pontos_de_grau(4.0, 30.0) > base * 1.9, "")
 	_conferir("curva no grau vale 50% a mais", absi(_pontos_de_grau(2.0, 30.0, 12.0) - 180) <= 1, "")
 	_conferir("troca de marcha no grau vale 50", absi(_pontos_de_grau(2.0, 30.0, 0.0, 2) - 170) <= 1, "")
+	_conferir("raspadão vale o triplo", absi(_pontos_de_grau(2.0, 76.0) - roundi(2.0 * (20.0 + 76.0 + 10.0) * 3.0)) <= 2, "")
 	_conferir("toque curto não pontua", _pontos_de_grau(0.2, 30.0) == 0, "")
 
 	var limpo: int = _pontos_de_rl(0.5)
@@ -94,7 +95,8 @@ func _grau_precisa_de_tecnica() -> void:
 	var embreagem: float = await _angulo_max(240)
 	_conferir("embreagem em giro médio levanta e volta", embreagem > 12.0 and not _moto.caido, "%.1f graus" % embreagem)
 	await _embalar(-1.0)
-	var corpo: float = await _angulo_max(360)
+	# A barra da rabeta segura a moto por até RASPAR_MAX antes da queda.
+	var corpo: float = await _angulo_max(360 + roundi(Moto.RASPAR_MAX / PASSO))
 	_conferir("sem ajuda, gás demais cai para trás", _moto.caido and corpo > 60.0, "%.1f graus" % corpo)
 	await _passos(180)
 	_moto.levantar()
@@ -251,6 +253,8 @@ func _preparar(v: float, modo: TremDeForca.Modo = TremDeForca.Modo.SEMIAUTOMATIC
 	_moto.freio_traseiro = 0.0
 	_moto.direcao = 0.0
 	_moto.corpo = 0.0
+	_moto.manobra = 0
+	_moto.re = false
 
 
 ## Giro alto com a embreagem apertada, solta de uma vez.

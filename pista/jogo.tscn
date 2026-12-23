@@ -278,6 +278,11 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 56)
 alignment = 0
 
+[node name="Freios" type="Button" parent="MenuPausa/Margem/Lados/Abas/Controles"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 56)
+alignment = 0
+
 [node name="Vibracao" type="Button" parent="MenuPausa/Margem/Lados/Abas/Controles"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 56)

@@ -16,6 +16,8 @@ func _ready() -> void:
 			await _avenida()
 			await _guia()
 			await _estrada(cidade)
+		if id == "s1000rr":
+			await _rodovia(cidade)
 		_moto.free()
 	print("FALHAS CIDADE: %d" % _falhas)
 	await _encerrar()
@@ -47,11 +49,19 @@ func _maos_e_pes(id: String) -> void:
 ## Nada sólido no caminho das ruas, da entrada das manobras e da estrada.
 func _livre(cidade: Cidade) -> void:
 	var pontos: Array[Vector3] = []
-	for z: int in range(int(Cidade.FIM_AVENIDA) + 5, 270, 3):
+	for z: int in range(int(Cidade.FIM_AVENIDA) + 5, int(Cidade.INICIO_AVENIDA), 3):
 		pontos.append_array([Vector3(3, 1, z), Vector3(-3, 1, z)])
 	for z: float in Cidade.RUAS_Z:
 		for x: int in range(-180, 181, 3):
 			pontos.append(Vector3(x, 1, z))
+	for x: int in range(-510, 511, 3):
+		pontos.append(Vector3(x, 1, Cidade.RUAS_Z[-1]))
+	for i: int in cidade.rodovia.size():
+		var p: Vector3 = cidade.rodovia[i]
+		var q: Vector3 = cidade.rodovia[(i + 1) % cidade.rodovia.size()]
+		var lado: Vector3 = (q - p).normalized().cross(Vector3.UP)
+		for s: float in [-5.0, 0.0, 5.0]:
+			pontos.append((p + q) / 2.0 + lado * s + Vector3.UP)
 	for x: float in Cidade.RUAS_X:
 		for z: int in range(30, 241, 3):
 			pontos.append(Vector3(x, 1, z))
@@ -102,3 +112,29 @@ func _estrada(cidade: Cidade) -> void:
 	await _passos(180)
 	_conferir("a estrada é de terra e dá para andar", not _moto.caido and _moto.traseira.na_terra and _moto.velocidade() > 4.0,
 		"%.1f m/s" % _moto.velocidade())
+
+
+## A volta inteira, a uns 120 km/h, seguindo o eixo da faixa da direita.
+func _rodovia(cidade: Cidade) -> void:
+	var total: int = cidade.rodovia.size()
+	var pontos: PackedVector3Array = []
+	for i: int in total:
+		pontos.append(cidade.rodovia[i] + (cidade.rodovia[(i + 1) % total] - cidade.rodovia[i]).normalized().cross(Vector3.UP) * 4.5)
+	var i: int = 30
+	_moto.reposicionar(Transform3D(Basis.looking_at(pontos[i + 1] - pontos[i]), pontos[i] + Vector3.UP * 0.05), 30.0)
+	_moto.trem.modo = TremDeForca.Modo.AUTOMATICO
+	var feitos: int = 0
+	var passos: int = 0
+	var fora: int = 0
+	while feitos < total and passos < 120 * 220 and not _moto.caido:
+		while _moto.global_position.distance_to(pontos[i % total]) < 28.0:
+			i += 1
+			feitos += 1
+		var para: Vector3 = _moto.to_local(pontos[i % total])
+		_moto.direcao = clampf(atan2(para.x, -para.z) * 4.0, -1.0, 1.0)
+		_moto.acelerador = clampf((33.0 - _moto.velocidade()) * 0.2, 0.0, 0.6)
+		fora += int(_moto.traseira.na_terra)
+		passos += 1
+		await _passos(1)
+	_conferir("dá a volta na rodovia sem sair do asfalto", feitos >= total and not _moto.caido and fora == 0,
+		"%d de %d, %d s, %d passos fora, em %s" % [feitos, total, passos / 120.0, fora, _moto.global_position])

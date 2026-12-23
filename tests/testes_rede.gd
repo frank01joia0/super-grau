@@ -27,7 +27,7 @@ func _ready() -> void:
 	get_tree().current_scene.free()
 	# O som precisa de um instante para soltar os laços.
 	await get_tree().process_frame
-	OS.delay_msec(150)
+	OS.delay_msec(300)
 	await get_tree().process_frame
 	get_tree().quit(mini(_falhas, 1))
 

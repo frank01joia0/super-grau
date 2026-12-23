@@ -13,6 +13,7 @@ var _carga: Array[AudioStreamPlayer3D] = []
 var _solto: Array[AudioStreamPlayer3D] = []
 var _pneu: AudioStreamPlayer3D
 var _terra: AudioStreamPlayer3D
+var _raspa: AudioStreamPlayer3D
 var _vento: AudioStreamPlayer3D
 var _partida: AudioStreamPlayer3D
 var _troca: AudioStreamPlayer3D
@@ -32,6 +33,7 @@ func _ready() -> void:
 		_solto.append(_tocador("%s_solto_%d" % [_moto.dados.id(), giro], true))
 	_pneu = _tocador("pneu", true)
 	_terra = _tocador("terra", true)
+	_raspa = _tocador("raspa", true)
 	_vento = _tocador("vento", true)
 	_partida = _tocador("partida", true)
 	_troca = _tocador("troca", false)
@@ -64,6 +66,7 @@ func _process(delta: float) -> void:
 				asfalto = maxf(asfalto, forca)
 	_volume(_pneu, sqrt(asfalto) * 0.7)
 	_volume(_terra, terra)
+	_volume(_raspa, clampf(_moto.linear_velocity.length() / 8.0, 0.0, 1.0) if _moto.raspando() else 0.0)
 	var vento: float = clampf(_moto.linear_velocity.length() / VENTO_TOTAL, 0.0, 1.0)
 	_volume(_vento, vento * vento * 1.2)
 	_vento.pitch_scale = 0.8 + vento * 0.8

@@ -54,7 +54,10 @@ func _ready() -> void:
 	_mostrar_modo()
 	_mostrar_ajuda()
 	(%Direcao as Button).pressed.connect(func() -> void:
-		Controles.por_inclinacao = not Controles.por_inclinacao
+		Controles.direcao = ((Controles.direcao + 1) % Controles.Direcao.size()) as Controles.Direcao
+		_mudou_toque())
+	(%Freios as Button).pressed.connect(func() -> void:
+		Controles.inverter_freios()
 		_mudou_toque())
 	(%Vibracao as Button).pressed.connect(func() -> void:
 		Controles.vibracao = not Controles.vibracao
@@ -204,9 +207,10 @@ func _mudou_toque() -> void:
 
 ## Na tela de toque, as opções de toque ficam no lugar das teclas.
 func _mostrar_toque() -> void:
-	_valor(%Direcao, "Direção", ("inclinar o aparelho" if Controles.por_inclinacao else "toque"))
+	_valor(%Direcao, "Direção", Controles.NOMES_DIRECAO[Controles.direcao])
+	_valor(%Freios, "Inverter os freios", "dianteiro à " + ("direita" if Controles.toque["freio_dianteiro"].x > Controles.toque["freio_traseiro"].x else "esquerda"))
 	_valor(%Vibracao, "Vibração", ("ligada" if Controles.vibracao else "desligada"))
-	for no: Control in [%Direcao, %Vibracao, %Ajustar] as Array[Control]:
+	for no: Control in [%Direcao, %Freios, %Vibracao, %Ajustar] as Array[Control]:
 		no.visible = Controles.usando_toque
 	for no: Control in [%Aviso, %Rolagem, %Restaurar] as Array[Control]:
 		no.visible = not Controles.usando_toque

@@ -86,7 +86,7 @@ func _mostrar_manobra() -> void:
 	_manobra.visible = p.tipo != Pontuacao.Tipo.NENHUMA
 	if not _manobra.visible:
 		return
-	_titulo.text = "%s  %d°  %d pontos" % [NOMES_MANOBRA[p.tipo], roundi(rad_to_deg(absf(moto.arfagem()))), roundi(p.pontos)]
+	_titulo.text = "%s  %d°  %d pontos" % ["Raspadão" if moto.raspando() else NOMES_MANOBRA[p.tipo], roundi(rad_to_deg(absf(moto.arfagem()))), roundi(p.pontos)]
 	_detalhe.text = "%.1f s   %d m" % [p.tempo, roundi(p.distancia)]
 	if p.trocas > 0:
 		_detalhe.text += "   trocas de marcha: %d" % p.trocas
@@ -94,7 +94,7 @@ func _mostrar_manobra() -> void:
 
 
 func _ao_terminar_manobra(tipo: Pontuacao.Tipo, pontos: int, pouso_limpo: bool) -> void:
-	var texto: String = "%s: +%d pontos" % [NOMES_MANOBRA[tipo], pontos]
+	var texto: String = "%s: +%d pontos" % ["Raspadão" if moto.pontuacao.raspou else NOMES_MANOBRA[tipo], pontos]
 	if tipo == Pontuacao.Tipo.RL and pouso_limpo:
 		texto += ", pouso limpo!"
 	_mostrar_resultado(texto)
@@ -130,8 +130,12 @@ func _texto_aviso(trem: TremDeForca) -> String:
 		return Rede.aviso
 	if moto.caido:
 		return "Você caiu: %s para voltar" % Controles.nome_entrada("reiniciar")
+	if moto.raspando():
+		return "Raspando! Abaixe em %.1f s ou você cai" % maxf(Moto.RASPAR_MAX - moto.raspando_ha, 0.0)
 	if not trem.ligado:
 		return "Motor desligado: segure a partida (%s)" % Controles.nome_entrada("partida")
+	if moto.manobra < 0 and moto.velocidade() < Moto.VELOCIDADE_MIN_RL and moto.traseira.no_chao:
+		return "RL precisa de embalo: acelere antes"
 	if _recusada_ate > 0.0:
 		return "Troca recusada: giro alto demais"
 	if trem.marcha == 0 and trem.modo != TremDeForca.Modo.AUTOMATICO:

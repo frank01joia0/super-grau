@@ -1,15 +1,18 @@
 # Super Grau
 
-Jogo de moto brasileiro, 3D e multiplayer, para Android, Windows e Linux. Feito em Godot 4.8. Versão 1.1.
+Jogo de moto brasileiro, 3D e multiplayer, para Android, Windows e Linux. Feito em Godot 4.8. Versão 2.0.
 
 ![Menu inicial](docs/telas/menu.png)
 
 | | |
 |---|---|
-| ![Grau na avenida](docs/telas/grau.png) | ![Controles na tela](docs/telas/toque.png) |
+| ![Raspadão na avenida](docs/telas/grau.png) | ![Controles na tela](docs/telas/toque.png) |
+
+![Rodovia em volta do mapa](docs/telas/rodovia.png)
 
 - Física própria de embreagem, grau e RL, com quatro motos e três níveis de ajuda.
-- Cidade brasileira com avenida, estrada de terra e área de manobras.
+- Cidade brasileira com avenida, estrada de terra, área de manobras e uma rodovia em volta.
+- Botões que fazem grau e RL sozinhos, raspadão com faísca e ré com os pés.
 - Passeio, treino, corrida, disputa de manobras e tutorial.
 - Salas de 2 a 8 jogadores, no Wi-Fi ou por um servidor próprio, com celular e PC juntos.
 
@@ -39,8 +42,8 @@ adb install -r super-grau.apk
 Na tela: alavanca à esquerda (lados viram, cima e baixo movem o corpo), gás e freio dianteiro à
 direita, freio traseiro e embreagem à esquerda. Gás, freios e embreagem são
 botões: segurar aumenta a força aos poucos, soltar alivia. Os botões + e − de marcha só aparecem no
-semiautomático.
-Na pausa dá para virar inclinando o aparelho, desligar a vibração e mover ou redimensionar tudo.
+semiautomático. **GRAU** e **RL** fazem a manobra sozinhos; **RÉ** aparece com a moto quase parada.
+Na pausa, em *Controles*, dá para virar por duas setas ou inclinando o aparelho, inverter o lado dos freios, desligar a vibração e mover ou redimensionar tudo.
 
 ## Controles padrão
 
@@ -52,6 +55,9 @@ Na pausa dá para virar inclinando o aparelho, desligar a vibração e mover ou 
 | Virar | A e D | Analógico esquerdo |
 | Corpo à frente / atrás | Setas ↑ / ↓ | Analógico esquerdo ↑ / ↓ |
 | Embreagem | Shift | Analógico direito para baixo |
+| Fazer grau (segurar) | G | Analógico direito ← |
+| Fazer RL (segurar) | V | Analógico direito → |
+| Ré com os pés (segurar) | B | Apertar o analógico esquerdo |
 | Subir / descer marcha | E / Q | RB / LB |
 | Partida (segurar) | F | Y / △ |
 | Modo do câmbio | M | Direcional ↑ |
@@ -99,13 +105,13 @@ Nos dois, segurar a embreagem com gás e soltar dá o tranco que levanta a frent
 
 | Moto | 0 a 80 km/h | Final | Como empina |
 |---|---|---|---|
-| Brio 150 | 8,4 s | 123 km/h | só com embreagem |
-| Savana 300 | 5,1 s | 153 km/h | no gás com o corpo atrás; melhor na terra |
-| Naja 600 | 2,8 s | 220 km/h | só com embreagem; estável |
-| Raio 1000 | 2,1 s | 309 km/h | só no gás; troca rápida e embreagem deslizante |
+| Brio 150 | 8,9 s | 120 km/h | só com embreagem |
+| Savana 300 | 5,5 s | 146 km/h | no gás com o corpo atrás; melhor na terra |
+| Naja 600 | 3,2 s | 204 km/h | só com embreagem; estável |
+| Raio 1000 | 2,8 s | 269 km/h | só no gás; troca rápida e embreagem deslizante |
 
-Medidas do teste automático, com câmbio automático. São mais rápidas que motos reais de
-propósito (`IMPULSO` em [motos/moto.gd](motos/moto.gd)). A cor é escolhida no menu inicial, por moto, e os
+Medidas do teste automático, com câmbio automático. A velocidade de cada uma se
+acerta em `impulso`, no arquivo `.tres` dela em `motos/`. A cor é escolhida no menu inicial, por moto, e os
 outros a veem na sala. Os nomes são fictícios e ficam em [motos/nomes.cfg](motos/nomes.cfg).
 
 ## Multiplayer
@@ -147,12 +153,24 @@ precisam ter a mesma `VERSAO` de `rede/salas.gd`. Para remover:
 A largada é na avenida de Serra Clara. Seguindo em frente:
 
 - **Centro:** paralelepípedo, comércio, praça com igreja (à esquerda), posto, campinho e quebra-molas.
-- **Portal:** saída da cidade, com mais 600 m de avenida.
+- **Portal:** saída da cidade, com mais 850 m de avenida até a rodovia.
 - **Estrada de terra:** entrada à esquerda logo depois do portal; tem costelas e saltos.
 - **Área de manobras:** portão amarelo à direita, uns 130 m depois do portal; tem corredor de grau
   marcado a cada 10 m, círculos, cones e rampas.
+- **Rodovia:** 4,5 km em volta de todo o mapa, com duas faixas para cada lado. Entra-se pelas duas pontas da
+  avenida ou pela última rua da cidade, que passa por uma vila de cada lado. Há um posto na esquina sul.
 
 ## Grau e RL
+
+O jeito fácil é segurar um botão:
+
+- **Fazer grau:** funciona até com a moto parada, e segura o ângulo enquanto você acelera e faz curva. Soltar pousa macio.
+- **Fazer RL:** precisa de embalo, acima de 15 km/h.
+- **Raspadão:** no botão de grau, puxe o corpo para trás. A barra da rabeta encosta no asfalto, solta faísca e vale o
+  triplo dos pontos. Depois de 3 segundos raspando, você cai: solte o corpo antes.
+- No RL, jogar o corpo para a frente capota.
+
+Do jeito manual:
 
 - **Grau:** aperte a embreagem, acelere e puxe o corpo para trás. Com o giro alto, solte a
   embreagem. Suba até a zona verde e equilibre no acelerador; o freio traseiro baixa a frente.

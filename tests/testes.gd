@@ -20,7 +20,7 @@ func _ready() -> void:
 	print("FALHAS: %d" % _falhas)
 	_moto.free()
 	await get_tree().process_frame
-	OS.delay_msec(150)
+	OS.delay_msec(300)
 	await get_tree().process_frame
 	get_tree().quit(mini(_falhas, 1))
 

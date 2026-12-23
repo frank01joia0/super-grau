@@ -21,9 +21,6 @@ const AMORTECIMENTO_AJUDA: Dictionary[Ajuda, float] = {
 	Ajuda.DESLIGADA: 0.0,
 }
 const GRAVIDADE: float = 9.8
-## Tração extra, para o jogo ficar mais rápido que a vida real. Só entra andando e com a frente
-## no chão: na saída ou no grau ela tiraria a força que levanta a moto.
-const IMPULSO: float = 1.6
 const DENSIDADE_AR: float = 1.2
 const ATRITO_ROLAMENTO: float = 0.015
 const RIGIDEZ_BATENTE: float = 120000.0
@@ -46,6 +43,23 @@ const BATIDA_MIN: float = 4.0
 ## Rolagem (rad/s) que a moto ganha ao cair.
 const TOMBO: float = 2.5
 const VIRADA_SETA: float = deg_to_rad(50.0)
+## Botões de grau e RL: velocidade de arfagem pedida por rad de erro (1/s), seu limite (rad/s) e a força do ajuste (1/s).
+const MANOBRA_RESPOSTA: float = 5.0
+const MANOBRA_GIRO_MAX: float = 1.8
+## Desce mais devagar, dentro do que conta como pouso limpo.
+const MANOBRA_GIRO_DESCIDA: float = 1.0
+const MANOBRA_FORCA: float = 30.0
+const ANGULO_RL: float = deg_to_rad(28.0)
+## Raspadão: a barra da rabeta segura a moto no chão, mas só por um tempo (s) e se encostar devagar (rad/s).
+const RASPAR_MAX: float = 3.0
+const RASPAR_GIRO_MAX: float = 3.0
+const RASPAR_FREADA: float = 1.0
+const FREADA_RL: float = 4.5
+## Abaixo disto (m/s) não há embalo para o RL.
+const VELOCIDADE_MIN_RL: float = 4.0
+## Passo de quem empurra a moto para trás com os pés (m/s), e a força disso (m/s²).
+const VELOCIDADE_RE: float = 1.2
+const EMPURRAO_RE: float = 2.0
 const CAMADA_PISO: int = 1
 const GRUPO_TERRA: StringName = &"terra"
 
@@ -77,6 +91,10 @@ var freio_traseiro: float = 0.0
 var direcao: float = 0.0
 ## -1 peso atrás, 1 peso à frente.
 var corpo: float = 0.0
+## Botão que faz a manobra sozinho: 1 grau, -1 RL, 0 nenhum.
+var manobra: int = 0
+## Empurrar para trás com os pés.
+var re: bool = false
 var ajuda: Ajuda = Ajuda.INICIANTE
 ## Moto de outro jogador: não simula nada, só mostra o que chega pela rede.
 var remota: bool = false
@@ -105,6 +123,10 @@ var cor: int = 0:
 ## Quanto a moto já virou para o lado da seta (rad).
 var _virou: float = 0.0
 var _direcao_suave: float = 0.0
+## Manobra que o botão começou; vale até a roda voltar ao chão.
+var _conduzida: int = 0
+## Há quanto tempo a rabeta está no chão (s). Perto de RASPAR_MAX, o piloto cai.
+var raspando_ha: float = 0.0
 ## Depois da queda a moto rola e a frente dela não serve de referência.
 var _rumo_na_queda: Vector3 = Vector3.FORWARD
 var _velocidade_anterior: Vector3 = Vector3.ZERO
@@ -190,6 +212,8 @@ func reposicionar(destino: Transform3D, velocidade_inicial: float = 0.0) -> void
 	_direcao_suave = 0.0
 	esterco = 0.0
 	corpo_suave = 0.0
+	_conduzida = 0
+	raspando_ha = 0.0
 	trem.reiniciar(velocidade_inicial)
 	pontuacao.cair()
 	seta = 0
@@ -210,13 +234,17 @@ func _integrate_forces(estado: PhysicsDirectBodyState3D) -> void:
 		-0.5 * DENSIDADE_AR * dados.arrasto_cda * linear_velocity.length() * linear_velocity)
 	if caido:
 		return
-	if batida > BATIDA_MIN or _passou_do_ponto():
+	if batida > BATIDA_MIN or _passou_do_ponto() or _raspar(estado):
 		_cair()
 		return
 
 	_direcao_suave = move_toward(_direcao_suave, direcao, dados.agilidade * estado.step)
-	corpo_suave = move_toward(corpo_suave, corpo, VELOCIDADE_CORPO * estado.step)
 	var uma_roda: bool = dianteira.no_chao != traseira.no_chao
+	if manobra != 0:
+		_conduzida = manobra
+	elif not uma_roda or absf(corpo) > 0.5:
+		_conduzida = 0
+	corpo_suave = move_toward(corpo_suave, corpo if manobra == 0 else -0.6 * manobra, VELOCIDADE_CORPO * estado.step)
 
 	# A curva pedida é limitada pelo batente do guidão ou pela inclinação máxima.
 	var inclinacao_max: float = INCLINACAO_MAX_UMA_RODA if uma_roda else dados.inclinacao_max
@@ -236,8 +264,9 @@ func _integrate_forces(estado: PhysicsDirectBodyState3D) -> void:
 	var freio_frente: float = freio_dianteiro
 	if uma_roda:
 		estado.apply_torque(Vector3.DOWN * falta_guinada * GUINADA_UMA_RODA * dados.inercia.y)
-		_amortecer_arfagem(estado)
-		if ajuda == Ajuda.INICIANTE:
+		if _conduzida == 0:
+			_amortecer_arfagem(estado)
+		if ajuda == Ajuda.INICIANTE and _conduzida == 0:
 			# Alivia o gás ou o freio antes de passar do ponto. No RL segura mais baixo,
 			# porque a moto está parando e sobra menos tempo.
 			var limite: float = ponto_de_equilibrio(traseira.no_chao) - deg_to_rad(4.0 if traseira.no_chao else 16.0)
@@ -250,6 +279,10 @@ func _integrate_forces(estado: PhysicsDirectBodyState3D) -> void:
 			else:
 				freio_frente *= alivio
 
+	if _conduzida != 0:
+		freio_frente = _conduzir(estado, v, freio_frente)
+	if re:
+		_dar_re(estado, v)
 	_cuidar_da_seta(estado.step)
 	_simular_roda(estado, dianteira, esterco, freio_frente * dados.freio_dianteiro_max)
 	_simular_roda(estado, traseira, 0.0, freio_traseiro * dados.freio_traseiro_max)
@@ -257,11 +290,87 @@ func _integrate_forces(estado: PhysicsDirectBodyState3D) -> void:
 		angular_velocity.dot(global_basis.x), v, inclinacao(), trem.marcha)
 
 
+## Faz a manobra do botão e, solto ele, pousa macio. Devolve o freio dianteiro a usar.
+func _conduzir(estado: PhysicsDirectBodyState3D, v: float, freio: float) -> float:
+	var no_grau: bool = _conduzida > 0
+	var alvo: float = 0.0
+	if no_grau and manobra != 0:
+		if trem.marcha == 0:
+			trem.descer()
+		if not trem.ligado:
+			return freio
+		# Puxando o corpo para trás, vai até a rabeta encostar.
+		alvo = Pontuacao.ANGULO_RASPAR + deg_to_rad(6.0) if corpo < -0.5 else ponto_de_equilibrio(true) - deg_to_rad(4.0)
+		# Anda sozinha, para o botão bastar até com a moto parada.
+		trem.acelerador = maxf(acelerador, clampf((7.0 - v) * 0.15, 0.0, 0.5))
+		trem.acelerador *= 1.0 - smoothstep(alvo, alvo + deg_to_rad(8.0), arfagem())
+	elif not no_grau:
+		trem.acelerador = 0.0
+		if manobra != 0:
+			# Perto de parar, a traseira desce.
+			alvo = -minf(ANGULO_RL, ponto_de_equilibrio(false) - deg_to_rad(12.0)) * smoothstep(1.0, VELOCIDADE_MIN_RL, v)
+			# Jogar o corpo para a frente é exagero: passa do ponto e capota.
+			if corpo > 0.5 and not traseira.no_chao:
+				alvo = -PI / 2.0
+			freio = maxf(freio, mass * FREADA_RL / dados.freio_dianteiro_max)
+	# No ar não há apoio; com as duas no chão, só para levantar.
+	if (traseira if no_grau else dianteira).no_chao and (alvo != 0.0 or not dianteira.no_chao or not traseira.no_chao):
+		var pedido: float = (alvo - arfagem()) * MANOBRA_RESPOSTA
+		var subindo: bool = pedido * _conduzida > 0.0
+		var limite: float = MANOBRA_GIRO_MAX if subindo else MANOBRA_GIRO_DESCIDA
+		var falta: float = clampf(pedido, -limite, limite) - angular_velocity.dot(global_basis.x)
+		# O teto evita que o ajuste passe do pedido em um passo só, quando a roda perde o apoio.
+		var forca: float = minf(MANOBRA_FORCA * _inercia_no_apoio(), dados.inercia.x * 0.5 / estado.step)
+		estado.apply_torque(global_basis.x * falta * forca)
+	return freio
+
+
+## O piloto anda com os pés no chão. Em movimento, espera a moto quase parar.
+func _dar_re(estado: PhysicsDirectBodyState3D, v: float) -> void:
+	trem.acelerador = 0.0
+	if v > 1.0 or not dianteira.no_chao or not traseira.no_chao:
+		return
+	var empurrao: float = clampf((-VELOCIDADE_RE - v) * 4.0, -EMPURRAO_RE, EMPURRAO_RE)
+	estado.apply_central_force(-global_basis.z * empurrao * mass)
+
+
+## Inércia em torno do pneu de apoio, não do centro de massa.
+func _inercia_no_apoio() -> float:
+	return dados.inercia.x + mass * dados.centro_de_massa.length_squared() * 2.0
+
+
 ## Com as duas rodas no ar é salto: só conta como queda se passar muito do ponto.
 func _passou_do_ponto() -> bool:
 	var angulo: float = arfagem()
-	return absf(angulo) > ponto_de_equilibrio(angulo > 0.0) + FOLGA_QUEDA \
+	var limite: float = ponto_de_equilibrio(angulo > 0.0) + FOLGA_QUEDA
+	if angulo > 0.0:
+		limite = maxf(limite, Pontuacao.ANGULO_RASPAR + deg_to_rad(8.0))
+	elif manobra < 0 and corpo > 0.5:
+		# RL exagerado: daqui a moto já não volta, e mais perto do ponto ela rodaria de lado.
+		limite = ponto_de_equilibrio(false) - deg_to_rad(10.0)
+	return absf(angulo) > limite \
 		or absf(inclinacao()) > INCLINACAO_QUEDA
+
+
+## A rabeta está no chão? Vale também para a moto dos outros.
+func raspando() -> bool:
+	return not caido and traseira.no_chao and arfagem() > Pontuacao.ANGULO_RASPAR - deg_to_rad(1.0)
+
+
+## Apoia a moto na barra da rabeta. Devolve true se foi demais e o piloto cai.
+func _raspar(estado: PhysicsDirectBodyState3D) -> bool:
+	if not raspando():
+		raspando_ha = maxf(raspando_ha - estado.step, 0.0)
+		return false
+	var giro: float = angular_velocity.dot(global_basis.x)
+	if raspando_ha == 0.0 and giro > RASPAR_GIRO_MAX and ajuda != Ajuda.INICIANTE:
+		return true
+	raspando_ha += estado.step
+	var passou: float = maxf(arfagem() - Pontuacao.ANGULO_RASPAR, 0.0)
+	estado.apply_torque(-global_basis.x * (passou * 400.0 + maxf(giro, 0.0) * 20.0) * _inercia_no_apoio())
+	var rumo: Vector3 = linear_velocity.slide(Vector3.UP)
+	estado.apply_central_force(-rumo.limit_length(1.0) * RASPAR_FREADA * mass)
+	return raspando_ha > RASPAR_MAX
 
 
 ## Freia a subida só perto do ponto de equilíbrio, e a descida pela metade.
@@ -274,8 +383,7 @@ func _amortecer_arfagem(estado: PhysicsDirectBodyState3D) -> void:
 		quanto *= smoothstep(ponto * 0.4, ponto * 0.8, absf(angulo))
 	else:
 		quanto *= 0.5
-	# Inércia em torno do pneu de apoio, não do centro de massa.
-	var inercia_apoio: float = dados.inercia.x + mass * dados.centro_de_massa.length_squared() * 2.0
+	var inercia_apoio: float = _inercia_no_apoio()
 	var torque: float = -giro * quanto * inercia_apoio
 	# No iniciante, uma mola segura a moto antes do ponto.
 	if ajuda == Ajuda.INICIANTE:
@@ -416,7 +524,7 @@ func _aplicar_contato(estado: PhysicsDirectBodyState3D, roda: Roda, eixo: Vector
 		var limite_tracao: float = limite * clampf(sqrt(1.0 - uso_lateral * uso_lateral), 0.3, 0.95)
 		pneu.x = trem.avancar(estado.step, v_frente, limite_tracao, resistencia * roda.raio, _massa_contato)
 		if dianteira.no_chao:
-			estado.apply_central_force(frente * maxf(pneu.x, 0.0) * (IMPULSO - 1.0) * smoothstep(8.0, 16.0, v_frente))
+			estado.apply_central_force(frente * maxf(pneu.x, 0.0) * (dados.impulso - 1.0) * smoothstep(8.0, 16.0, v_frente))
 		var sobra: float = sqrt(limite * limite - pneu.x * pneu.x)
 		pneu.y = clampf(lateral, -sobra, sobra)
 		roda.deslize = Vector2(trem.roda * roda.raio - v_frente, v.dot(lado)).length()
