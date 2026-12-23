@@ -1,6 +1,6 @@
 # Super Grau
 
-Jogo de moto brasileiro, 3D e multiplayer, para Android, Windows e Linux. Feito em Godot 4.8. Versão 2.0.
+Jogo de moto brasileiro, 3D e multiplayer, para Android, Windows e Linux. Feito em Godot 4.8. Versão 2.1.
 
 ![Menu inicial](docs/telas/menu.png)
 
@@ -8,12 +8,16 @@ Jogo de moto brasileiro, 3D e multiplayer, para Android, Windows e Linux. Feito 
 |---|---|
 | ![Raspadão na avenida](docs/telas/grau.png) | ![Controles na tela](docs/telas/toque.png) |
 
-![Rodovia em volta do mapa](docs/telas/rodovia.png)
+| | |
+|---|---|
+| ![Entregas](docs/telas/entregas.png) | ![Rodovia em volta do mapa](docs/telas/rodovia.png) |
 
 - Física própria de embreagem, grau e RL, com quatro motos e três níveis de ajuda.
 - Cidade brasileira com avenida, estrada de terra, área de manobras e uma rodovia em volta.
 - Botões que fazem grau e RL sozinhos, raspadão com faísca e ré com os pés.
-- Passeio, treino, corrida, disputa de manobras e tutorial.
+- Borrachão, zerinho e manobras com o corpo: sem a mão, pé no chão e perna cruzada.
+- Entregas pela cidade, com prazo, dinheiro e gorjeta, e um minimapa.
+- Passeio, treino, corrida, disputa de manobras, entregas e tutorial.
 - Salas de 2 a 8 jogadores, no Wi-Fi ou por um servidor próprio, com celular e PC juntos.
 
 ## Instalar
@@ -42,7 +46,8 @@ adb install -r super-grau.apk
 Na tela: alavanca à esquerda (lados viram, cima e baixo movem o corpo), gás e freio dianteiro à
 direita, freio traseiro e embreagem à esquerda. Gás, freios e embreagem são
 botões: segurar aumenta a força aos poucos, soltar alivia. Os botões + e − de marcha só aparecem no
-semiautomático. **GRAU** e **RL** fazem a manobra sozinhos; **RÉ** aparece com a moto quase parada.
+semiautomático. **GRAU** e **RL** fazem a manobra sozinhos; **RÉ** e **ZERINHO** aparecem com a moto quase
+parada, e **ESTILO** durante o grau.
 Na pausa, em *Controles*, dá para virar por duas setas ou inclinando o aparelho, inverter o lado dos freios, desligar a vibração e mover ou redimensionar tudo.
 
 ## Controles padrão
@@ -58,6 +63,8 @@ Na pausa, em *Controles*, dá para virar por duas setas ou inclinando o aparelho
 | Fazer grau (segurar) | G | Analógico direito ← |
 | Fazer RL (segurar) | V | Analógico direito → |
 | Ré com os pés (segurar) | B | Apertar o analógico esquerdo |
+| Borrachão e zerinho (segurar) | N | Apertar o analógico direito |
+| Manobra com o corpo no grau (segurar) | J | Analógico direito para cima |
 | Subir / descer marcha | E / Q | RB / LB |
 | Partida (segurar) | F | Y / △ |
 | Modo do câmbio | M | Direcional ↑ |
@@ -78,10 +85,20 @@ O jogo abre no menu, com a moto escolhida ao lado.
 | Treino de grau e RL | oito metas na área de manobras; as cumpridas ficam salvas |
 | Corrida | 18 portões: avenida, estrada de terra e chegada na cidade; guarda o melhor tempo de cada moto |
 | Disputa de manobras | 2 minutos para somar pontos de grau e RL; guarda o melhor de cada moto |
+| Entregas | pegar o pedido na loja e levar ao cliente antes do prazo; o dinheiro fica salvo |
 | Tutorial | sete passos de embreagem, grau e RL, na Savana 300 com ajuda de iniciante |
 
 Passeio, corrida e disputa também existem em sala: o dono escolhe o modo antes de começar. Na corrida,
 depois do primeiro a chegar, os outros têm 45 segundos.
+
+### Entregas
+
+Siga o ponto amarelo do minimapa e pare na coluna de luz, primeiro na loja e depois no cliente. O valor e o prazo
+crescem com a distância. Cada queda com o pedido tira 25% do valor, e as manobras no caminho viram gorjeta, até dobrar o
+valor. Por enquanto o dinheiro só acumula. Este modo é para jogar sozinho.
+
+O minimapa aparece em todos os modos, com a frente da moto para cima: ruas claras, estrada de terra marrom, os
+outros jogadores em azul e o próximo destino ou portão em amarelo.
 
 ## Vídeo
 
@@ -169,6 +186,10 @@ O jeito fácil é segurar um botão:
 - **Raspadão:** no botão de grau, puxe o corpo para trás. A barra da rabeta encosta no asfalto, solta faísca e vale o
   triplo dos pontos. Depois de 3 segundos raspando, você cai: solte o corpo antes.
 - No RL, jogar o corpo para a frente capota.
+- **Borrachão e zerinho:** com a moto parada, segure o botão para queimar o pneu; vire o guidão e ela roda. Cada volta
+  vale 60 pontos, mais 10 por segundo.
+- **Manobra com o corpo:** no meio do grau, segure o botão. Cada aperto faz a próxima: sem a mão (x1,5), pé no chão
+  (x1,75) e perna cruzada (x2). A moto balança cada vez mais e em 4 segundos você cai: solte antes.
 
 Do jeito manual:
 

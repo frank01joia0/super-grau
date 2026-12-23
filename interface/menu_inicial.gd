@@ -10,12 +10,13 @@ const DESCRICOES: Dictionary[Modos.Modo, String] = {
 	Modos.Modo.TREINO: "Oito metas de grau e RL na área de manobras.",
 	Modos.Modo.CORRIDA: "Avenida e estrada de terra, contra o relógio.",
 	Modos.Modo.MANOBRAS: "Dois minutos para somar pontos de grau e RL.",
+	Modos.Modo.ENTREGAS: "Leve pedidos pela cidade antes do prazo. Grau no caminho dá gorjeta.",
 	Modos.Modo.TUTORIAL: "Embreagem, grau e RL, passo a passo.",
 }
 
 @onready var _botoes: Dictionary[Modos.Modo, Button] = {
 	Modos.Modo.LIVRE: %Livre, Modos.Modo.TREINO: %Treino, Modos.Modo.CORRIDA: %Corrida,
-	Modos.Modo.MANOBRAS: %Manobras, Modos.Modo.TUTORIAL: %Tutorial,
+	Modos.Modo.MANOBRAS: %Manobras, Modos.Modo.ENTREGAS: %Entregas, Modos.Modo.TUTORIAL: %Tutorial,
 }
 @onready var _descricao: Label = %Descricao
 @onready var _cores: HBoxContainer = %Cores
@@ -105,5 +106,7 @@ func _descrever(modo: Modos.Modo) -> void:
 		_descricao.text += "\nSeu melhor com esta moto: %s" % Modos.relogio(tempo)
 	elif modo == Modos.Modo.MANOBRAS and pontos > 0.0:
 		_descricao.text += "\nSeu melhor com esta moto: %d pontos" % roundi(pontos)
+	elif modo == Modos.Modo.ENTREGAS and Partida.dinheiro() > 0:
+		_descricao.text += "\nVocê já ganhou R$ %d" % Partida.dinheiro()
 	elif modo == Modos.Modo.TREINO:
 		_descricao.text += "\nCumpridas: %d" % Partida.metas_cumpridas()

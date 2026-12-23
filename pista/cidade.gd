@@ -62,6 +62,9 @@ var estrada: Curve3D = Curve3D.new()
 ## Eixo da rodovia, em volta fechada; `lado` aponta para o meio do mapa.
 var rodovia: PackedVector3Array = _tracar_rodovia()
 
+## Onde parar para pegar um pedido: [nome da loja, lugar na rua].
+var lojas: Array[Array] = []
+
 var _materiais: Dictionary[StringName, Material] = {}
 var _sorte: RandomNumberGenerator = RandomNumberGenerator.new()
 var _arvores: Array[Transform3D] = []
@@ -371,6 +374,10 @@ func _fechar(casas: Casas) -> void:
 		no.transform = c[0]
 		corpo.add_child(no)
 	add_child(corpo)
+	for loja: Array in casas.lojas:
+		# Além da calçada e dos carros parados.
+		var na_rua: Vector3 = (loja[1] as Transform3D) * Vector3(0, 0, CALCADA + 3.6)
+		lojas.append([loja[0], Vector3(na_rua.x, 0.05, na_rua.z)])
 	for l: Array in casas.letreiros:
 		Qualidade.alcance(_letreiro(l[0], l[1], l[2], l[3]), 0.0, 120.0)
 
@@ -682,6 +689,30 @@ static func _tracar_rodovia() -> PackedVector3Array:
 		for k: int in range(1, quantos):
 			pontos.append(de.lerp(ate, float(k) / quantos))
 	return pontos
+
+
+## Ruas e estradas como linhas, para o mapa: [de, até, largura, é de terra].
+static func caminhos() -> Array[Array]:
+	var lista: Array[Array] = [[Vector2(0, INICIO_AVENIDA), Vector2(0, FIM_AVENIDA), AVENIDA, false]]
+	for x: float in RUAS_X:
+		if x != 0.0:
+			lista.append([Vector2(x, RUAS_Z[0]), Vector2(x, RUAS_Z[-1]), RUA, false])
+	for z: float in RUAS_Z:
+		var ponta: float = ACESSO_X if z == RUAS_Z[-1] else BORDA_X
+		lista.append([Vector2(-ponta, z), Vector2(ponta, z), RUA, false])
+	for i: int in ESTRADA.size() - 1:
+		lista.append([ESTRADA[i], ESTRADA[i + 1], RUA, true])
+	var volta: PackedVector3Array = _tracar_rodovia()
+	var inicio: Vector2 = Vector2(volta[0].x, volta[0].z)
+	for i: int in range(1, volta.size() + 1):
+		var p: Vector3 = volta[i % volta.size()]
+		var q: Vector3 = volta[(i + 1) % volta.size()]
+		var aqui: Vector2 = Vector2(p.x, p.z)
+		# Reta é uma linha só.
+		if i == volta.size() or absf((aqui - inicio).angle_to(Vector2(q.x, q.z) - aqui)) > 0.01:
+			lista.append([inicio, aqui, RODOVIA, false])
+			inicio = aqui
+	return lista
 
 
 ## Duas faixas para cada lado, com acostamento, defensa metálica e placas.

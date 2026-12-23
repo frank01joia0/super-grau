@@ -37,6 +37,12 @@ Teclado / controle / toque ─► jogo.gd ─► Moto (RigidBody3D) ─► visua
 - **Ajudas** (`Moto.Ajuda`) somam amortecimento e aliviam comandos. Desligada, não há nenhuma
   força artificial na arfagem. Rolagem e guinada têm ajuda sempre.
 - **`Pontuacao`** não usa nós: o servidor repete a mesma conta com o que recebe.
+- **Zerinho** (`Moto._queimar`): segura a frente no lugar, corta a aderência do pneu traseiro para ele patinar e gira a
+  moto em volta da frente. A câmera para de seguir o rumo enquanto isso.
+- **Manobra com o corpo** (`Moto.Pose`): a física só conta o tempo e balança a moto; o desenho é do `Piloto`, por IK. O
+  servidor recebe a pose no byte da marcha.
+- **Entregas:** a regra fica em `Entrega`, sem nós; `Partida` conduz. As lojas saem dos letreiros que a `Cidade` sorteia,
+  sempre os mesmos. `Cidade.caminhos()` dá as linhas do minimapa.
 - **Queda:** passar do ponto + 22°, tombar de lado ou mudar 4 m/s em um passo (batida).
 - **Rede:** ENet. Cada um simula a própria moto e manda `EstadoMoto` (53 bytes, 30 por segundo). `Salas` é o
   servidor inteiro sem o transporte: roda no aparelho que cria a sala ou no dedicado, e é testado sozinho.
@@ -86,11 +92,11 @@ Teclado / controle / toque ─► jogo.gd ─► Moto (RigidBody3D) ─► visua
 |---|---|
 | `motos/` | física, dados e visual das motos |
 | `rede/` | salas, transporte, motos remotas e servidor dedicado |
-| `partida/` | modos de jogo, metas, tutorial e recordes |
+| `partida/` | modos de jogo, metas, entregas, tutorial e recordes |
 | `controles/` | ações, teclas configuráveis |
 | `pista/` | cidade, pista de teste e cena principal |
 | `modelos/` | motos, piloto, carro e plantas prontos |
-| `camera/`, `interface/` | câmeras, HUD, menus e tema |
+| `camera/`, `interface/` | câmeras, HUD, minimapa, menus e tema |
 | `sons/`, `ferramentas/` | sons prontos e os scripts que geram sons e modelos |
 | `tests/` | testes automáticos |
 

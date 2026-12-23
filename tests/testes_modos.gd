@@ -25,6 +25,7 @@ func _ready() -> void:
 	await _corrida()
 	await _treino()
 	await _disputa()
+	await _entregas()
 	await _tutorial()
 	print("FALHAS MODOS: %d" % _falhas)
 	_moto = null
@@ -236,6 +237,34 @@ func _disputa() -> void:
 	(_jogo.get_node("Resultado/%Menu") as Button).pressed.emit()
 	await _cena()
 	_conferir("do resultado volta ao menu", Partida.no_menu and _jogo.get_node("MenuInicial").visible, "")
+
+
+## Pega e entrega um pedido inteiro, e deixa outro vencer.
+func _entregas() -> void:
+	(_jogo.get_node("MenuInicial/%Entregas") as Button).pressed.emit()
+	await _passos(5)
+	var e: Entrega = _partida.entrega
+	_conferir("entregas começam com um pedido e a marca na loja", e != null and _partida._marca.visible and _partida._marca.global_position.distance_to(e.de) < 0.1
+		and "Pegue" in _partida.instrucao(), _partida.instrucao())
+	_moto.reposicionar(Transform3D(Basis.IDENTITY, e.de))
+	await _passos(5)
+	_conferir("pegou: a marca vai para o cliente", e.levando and _partida.alvo() == e.ate and _partida._marca.global_position.distance_to(e.ate) < 0.1, "")
+	_moto.reposicionar(Transform3D(Basis.IDENTITY, e.ate))
+	await _passos(5)
+	_conferir("entregou: ganha, guarda e vem outro", _partida.entrega != e and Partida.dinheiro() == e.valor and Recordes.ler("entregas", "feitas") == 1.0,
+		"R$ %d" % Partida.dinheiro())
+	e = _partida.entrega
+	_moto.reposicionar(Transform3D(Basis.IDENTITY, e.de))
+	await _passos(5)
+	_moto.reposicionar(Transform3D(Basis.IDENTITY, Cidade.LARGADA))
+	e.faltam = 0.05
+	await _passos(30)
+	_conferir("venceu: não ganha e vem outro", _partida.entrega != e and Partida.dinheiro() < e.valor + 100 and Recordes.ler("entregas", "feitas") == 1.0, "")
+	_partida.iniciar(Modos.Modo.LIVRE)
+	await _passos(3)
+	_conferir("em outro modo não sobra pedido", _partida.entrega == null and not _partida._marca.visible and not _partida.alvo().is_finite(), "")
+	_jogo._ir_ao_menu()
+	await _cena()
 
 
 ## Um aluno que só faz o que a tela pede.

@@ -1,16 +1,22 @@
 extends Node3D
-## Fumaça de pneu, poeira na terra e faíscas da moto arrastando no asfalto.
+## Fumaça e marca de pneu, poeira na terra e faíscas da moto arrastando no asfalto.
 
 const DESLIZE_FUMACA: float = 3.0
 const VELOCIDADE_POEIRA: float = 4.0
 const VELOCIDADE_FAISCA: float = 4.0
 const ALCANCE: float = 90.0
+## Pedaços de marca de pneu que ficam no chão, por moto; o mais antigo some primeiro.
+const MARCAS: int = 300
+const PASSO_MARCA: float = 0.14
 
 ## Emissor -> quantas partículas na qualidade alta.
 var _quantas: Dictionary[CPUParticles3D, int] = {}
 var _fumaca: CPUParticles3D
 var _poeira: CPUParticles3D
 var _faisca: CPUParticles3D
+var _marcas: MultiMesh
+var _proxima_marca: int = 0
+var _ultima_marca: Vector3 = Vector3.INF
 
 @onready var _moto: Moto = get_parent() as Moto
 
@@ -29,6 +35,7 @@ func _ready() -> void:
 	_faisca.particle_flag_align_y = false
 	_faisca.spread = 35.0
 	_faisca.gravity = Vector3(0, -9.8, 0)
+	_criar_marcas()
 	_dosar()
 	Controles.video_alterado.connect(_dosar)
 
@@ -40,6 +47,10 @@ func _physics_process(_delta: float) -> void:
 	var andando: bool = roda.no_chao and not _moto.caido and _moto.visible
 	var ligar_poeira: bool = andando and roda.na_terra and maxf(_moto.linear_velocity.length(), roda.deslize) > VELOCIDADE_POEIRA
 	var ligar_fumaca: bool = andando and not roda.na_terra and roda.deslize > DESLIZE_FUMACA
+	if ligar_fumaca:
+		_marcar(roda)
+	else:
+		_ultima_marca = Vector3.INF
 	var chao: Vector3 = _moto.to_global(roda.cubo_estendido) + Vector3.DOWN * (roda.raio - 0.15)
 	_soltar(_poeira, ligar_poeira, chao)
 	_soltar(_fumaca, ligar_fumaca, chao)
@@ -50,6 +61,41 @@ func _physics_process(_delta: float) -> void:
 		return
 	_soltar(_faisca, _moto.caido and _moto.visible and not _moto.traseira.na_terra and _moto.linear_velocity.length() > VELOCIDADE_FAISCA
 		and _moto.global_position.y < 0.8, _moto.global_position + Vector3.UP * 0.05)
+
+
+func _criar_marcas() -> void:
+	var quadro: PlaneMesh = PlaneMesh.new()
+	quadro.size = Vector2(0.13, PASSO_MARCA + 0.03)
+	var borracha: StandardMaterial3D = StandardMaterial3D.new()
+	borracha.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	borracha.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	borracha.albedo_color = Color(0.03, 0.03, 0.035, 0.55)
+	borracha.render_priority = 2
+	quadro.material = borracha
+	_marcas = MultiMesh.new()
+	_marcas.transform_format = MultiMesh.TRANSFORM_3D
+	_marcas.mesh = quadro
+	_marcas.instance_count = MARCAS
+	_marcas.visible_instance_count = 0
+	# As marcas se espalham pelo mapa; sem isto, sumiriam ao sair de perto da primeira.
+	_marcas.custom_aabb = AABB(Vector3(-1000, -5, -1000), Vector3(2000, 20, 2000))
+	var no: MultiMeshInstance3D = MultiMeshInstance3D.new()
+	no.multimesh = _marcas
+	no.top_level = true
+	no.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(no)
+
+
+func _marcar(roda: Moto.Roda) -> void:
+	var onde: Vector3 = _moto.to_global(roda.cubo_estendido + roda.eixo_suspensao * roda.compressao) + Vector3.DOWN * (roda.raio - 0.015)
+	if _ultima_marca.is_finite():
+		var andou: Vector3 = (onde - _ultima_marca).slide(Vector3.UP)
+		if andou.length() < PASSO_MARCA:
+			return
+		_marcas.set_instance_transform(_proxima_marca, Transform3D(Basis.looking_at(andou), (onde + _ultima_marca) / 2.0))
+		_proxima_marca = (_proxima_marca + 1) % MARCAS
+		_marcas.visible_instance_count = maxi(_marcas.visible_instance_count, _proxima_marca if _proxima_marca > 0 else MARCAS)
+	_ultima_marca = onde
 
 
 func _soltar(emissor: CPUParticles3D, ligado: bool, onde: Vector3) -> void:

@@ -64,6 +64,12 @@ theme_type_variation = &"BotaoMenu"
 custom_minimum_size = Vector2(0, 52)
 alignment = 0
 
+[node name="Entregas" type="Button" parent="Coluna"]
+unique_name_in_owner = true
+theme_type_variation = &"BotaoMenu"
+custom_minimum_size = Vector2(0, 52)
+alignment = 0
+
 [node name="Tutorial" type="Button" parent="Coluna"]
 unique_name_in_owner = true
 theme_type_variation = &"BotaoMenu"

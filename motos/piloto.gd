@@ -39,6 +39,9 @@ var _pe_no_chao: float = 1.0
 var _recuo: float = 0.0
 var _passada: float = 0.0
 var _curva: float = 0.0
+## Quanto de cada Moto.Pose o corpo já mostra.
+var _poses: Array[float] = [0.0, 0.0, 0.0, 0.0]
+var _cima: Vector3 = Vector3.UP
 var _ragdoll: Node3D
 var _corpos: Array[RigidBody3D] = []
 var _encaixes: Array[Transform3D] = []
@@ -103,6 +106,9 @@ func _physics_process(delta: float) -> void:
 	_passada = fposmod(_passada - v * delta / (PASSO_RE * 2.0), 1.0) if recuando else _passada
 	# Para que lado fica "em cima", visto da moto: o tronco cai para dentro da curva e a cabeça fica em pé.
 	var cima: Vector3 = _moto.global_basis.inverse() * Vector3.UP
+	_cima = cima
+	for i: int in range(1, _poses.size()):
+		_poses[i] = move_toward(_poses[i], 1.0 if _moto.pose == i else 0.0, delta * 4.0)
 	_curva = lerpf(_curva, clampf(cima.x, -0.7, 0.7), 1.0 - exp(-8.0 * delta))
 	_tronco(0.0)
 	var falta: float = maxf(_falta_braco("l"), _falta_braco("r"))
@@ -155,9 +161,16 @@ func _braco(lado: String) -> void:
 	_por("clavicle_" + lado, "spine_03", _giro["spine_03"])
 	var frente: Vector3 = _frente_da_mao(s)
 	var fora: Vector3 = Vector3(s, -0.12, 0.12)
+	var pulso: Vector3 = _pulso(lado)
+	if lado == "l" and _poses[Moto.Pose.SEM_MAO] > 0.0:
+		# Mão esquerda para o alto, seja qual for a inclinação da moto.
+		var solta: float = smoothstep(0.0, 1.0, _poses[Moto.Pose.SEM_MAO])
+		var ombro: Vector3 = _lugar["clavicle_l"] + _giro["clavicle_l"] * (_repouso["upperarm_l"].origin - _repouso["clavicle_l"].origin)
+		pulso = pulso.lerp(ombro + _cima * 0.42 + Vector3(-0.22, 0, 0), solta) + Vector3(-0.12, 0, 0) * sin(solta * PI)
+		frente = frente.slerp(_cima, solta)
 	var mao: Basis = _quadro(frente, fora) * _quadro_mao(lado).inverse()
 	_membro("upperarm_" + lado, "lowerarm_" + lado, "hand_" + lado, "clavicle_" + lado,
-		_pulso(lado), Vector3(s * 0.75, -0.55, 0.45), mao)
+		pulso, Vector3(s * 0.75, -0.55, 0.45), mao)
 
 
 func _perna(lado: String) -> void:
@@ -172,8 +185,22 @@ func _perna(lado: String) -> void:
 		var ida: float = fase if fase < 1.0 else 2.0 - fase
 		chao += Vector3(0, 0.07 * sin(maxf(fase - 1.0, 0.0) * PI), PASSO_RE * (0.5 - ida)) * _recuo
 		apoio = apoio.lerp(chao, descido) + Vector3(s * 0.08, 0.05, 0) * sin(descido * PI)
+	var giro: float = 0.0
+	if lado == "l" and _poses[Moto.Pose.PE_NO_CHAO] > 0.0:
+		var desce: float = smoothstep(0.0, 1.0, _poses[Moto.Pose.PE_NO_CHAO])
+		var quadril: Vector3 = _moto.to_global(_lugar["thigh_l"])
+		var rumo: Vector3 = (-_moto.global_basis.z).slide(Vector3.UP).normalized()
+		var no_chao: Vector3 = quadril + rumo * 0.12 - _moto.global_basis.x * 0.2
+		no_chao.y = _moto.to_global(_moto.traseira.cubo_estendido).y - _moto.traseira.raio + 0.09
+		apoio = apoio.lerp(_moto.to_local(no_chao), desce) + Vector3(-0.1, 0, 0) * sin(desce * PI)
+		giro = -_moto.arfagem() * desce
+	elif lado == "r" and _poses[Moto.Pose.PERNA_CRUZADA] > 0.0:
+		# Passa por cima do tanque e descansa do outro lado.
+		var cruza: float = smoothstep(0.0, 1.0, _poses[Moto.Pose.PERNA_CRUZADA])
+		apoio = apoio.lerp(Vector3(-0.34, _moto.dados.altura_banco + 0.3, -0.2), cruza) + Vector3(0.1, 0.25, 0) * sin(cruza * PI)
+		joelho = joelho.lerp(Vector3(0.5, 1.0, -0.3), cruza)
 	var pisada: float = _moto.freio_traseiro * 0.14 if lado == "r" else 0.0
-	_membro("thigh_" + lado, "calf_" + lado, "foot_" + lado, "pelvis", apoio, joelho, Basis(Vector3.RIGHT, -pisada))
+	_membro("thigh_" + lado, "calf_" + lado, "foot_" + lado, "pelvis", apoio, joelho, Basis(Vector3.RIGHT, giro - pisada))
 
 
 ## IK de dois ossos. `lado_da_dobra` diz para onde vai o cotovelo ou o joelho.

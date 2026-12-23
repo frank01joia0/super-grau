@@ -1,7 +1,7 @@
 class_name Modos
 ## Regras dos modos de jogo, sem nós: valem no aparelho e no servidor.
 
-enum Modo { LIVRE, TREINO, CORRIDA, MANOBRAS, TUTORIAL }
+enum Modo { LIVRE, TREINO, CORRIDA, MANOBRAS, TUTORIAL, ENTREGAS }
 
 const NOMES: Dictionary[Modo, String] = {
 	Modo.LIVRE: "Passeio livre",
@@ -9,6 +9,7 @@ const NOMES: Dictionary[Modo, String] = {
 	Modo.CORRIDA: "Corrida",
 	Modo.MANOBRAS: "Disputa de manobras",
 	Modo.TUTORIAL: "Tutorial",
+	Modo.ENTREGAS: "Entregas",
 }
 const EM_SALA: Array[Modo] = [Modo.LIVRE, Modo.CORRIDA, Modo.MANOBRAS]
 ## Segundos entre a largada e o sinal verde.

@@ -46,7 +46,8 @@ func _process(delta: float) -> void:
 		return
 	var frente: Vector3 = (-alvo.basis.z).slide(Vector3.UP)
 	# Na queda a moto rola; a câmera mantém o último rumo.
-	if frente.length() > 0.2 and not moto.caido:
+	# No zerinho ela fica no lugar, senão tudo roda junto.
+	if frente.length() > 0.2 and not moto.caido and not moto.queimando:
 		var angulo: float = _rumo.signed_angle_to(frente, Vector3.UP)
 		_rumo = _rumo.rotated(Vector3.UP, angulo * (1.0 - exp(-SUAVIDADE * delta)))
 	fov = lerpf(65.0, 95.0, clampf(moto.linear_velocity.length() / 40.0, 0.0, 1.0))

@@ -21,6 +21,8 @@ const PECAS: Dictionary[String, Array] = {
 	"grau": [Tipo.BOTAO, Vector2(112, 112), "GRAU"],
 	"rl": [Tipo.BOTAO, Vector2(112, 112), "RL"],
 	"re": [Tipo.BOTAO, Vector2(112, 112), "RÉ"],
+	"zerinho": [Tipo.BOTAO, Vector2(112, 112), "ZERINHO"],
+	"estilo": [Tipo.BOTAO, Vector2(112, 112), "ESTILO"],
 	"subir_marcha": [Tipo.BOTAO, Vector2(92, 92), "+"],
 	"descer_marcha": [Tipo.BOTAO, Vector2(92, 92), "−"],
 	"partida": [Tipo.BOTAO, Vector2(150, 80), "PARTIDA"],
@@ -50,7 +52,7 @@ const CORES: Dictionary[String, Color] = {
 }
 
 ## Peças com desenho de moto, e quanto ela está empinada (graus).
-const DESENHOS: Dictionary[String, float] = {"grau": 38.0, "rl": -32.0, "re": 0.0}
+const DESENHOS: Dictionary[String, float] = {"grau": 38.0, "rl": -32.0, "re": 0.0, "estilo": 38.0, "zerinho": 0.0}
 
 @export var moto: Moto
 ## Com um destes aberto, a tela é do menu. Em sala o jogo não pausa, então é preciso soltar tudo.
@@ -164,6 +166,10 @@ func aparece(peca: String) -> bool:
 			return moto.trem.modo != TremDeForca.Modo.AUTOMATICO
 		"re":
 			return not moto.caido and moto.velocidade() < 2.0
+		"zerinho":
+			return not moto.caido and moto.manobra == 0 and (moto.queimando or moto.linear_velocity.length() < Moto.VELOCIDADE_QUEIMAR)
+		"estilo":
+			return moto.pontuacao.tipo == Pontuacao.Tipo.GRAU
 		"partida":
 			return not moto.trem.ligado and not moto.caido
 	return true
@@ -375,6 +381,9 @@ func _draw() -> void:
 ## Moto de perfil, virada para a direita, apoiada na roda que fica no chão.
 func _desenhar_moto(peca: String, r: Rect2, cor: Color) -> void:
 	var u: float = r.size.x / 112.0
+	if peca == "zerinho":
+		_desenhar_zerinho(r, u, cor)
+		return
 	var graus: float = DESENHOS[peca]
 	var traseira: Vector2 = Vector2(-20, 0)
 	var dianteira: Vector2 = Vector2(20, 0)
@@ -390,7 +399,7 @@ func _desenhar_moto(peca: String, r: Rect2, cor: Color) -> void:
 	draw_line(traseira, Vector2(-4, -6), cor, 3.0, true)
 	# Piloto: tronco, braço e capacete.
 	draw_line(Vector2(-10, -16), Vector2(-3, -31), cor, 6.0, true)
-	draw_line(Vector2(-3, -30), Vector2(11, -23), cor, 3.0, true)
+	draw_line(Vector2(-3, -30), Vector2(-24, -42) if peca == "estilo" else Vector2(11, -23), cor, 3.0, true)
 	draw_circle(Vector2(1, -38), 6.0, cor)
 	draw_set_transform(r.get_center(), 0.0, Vector2(u, u))
 	draw_line(Vector2(-34, 21), Vector2(34, 21), cor, 2.0, true)
@@ -398,4 +407,15 @@ func _desenhar_moto(peca: String, r: Rect2, cor: Color) -> void:
 		draw_line(Vector2(-22, -30), Vector2(-38, -30), cor, 4.0, true)
 		draw_colored_polygon(PackedVector2Array([Vector2(-46, -30), Vector2(-36, -37), Vector2(-36, -23)]), cor)
 	draw_string(FONTE, Vector2(-56, 40), PECAS[peca][2], HORIZONTAL_ALIGNMENT_CENTER, 112.0, 19, cor)
+	draw_set_transform(Vector2.ZERO)
+
+
+## Marca de pneu em roda, com a seta do giro.
+func _desenhar_zerinho(r: Rect2, u: float, cor: Color) -> void:
+	draw_set_transform(r.get_center() - Vector2(0, 8) * u, 0.0, Vector2(u, u))
+	for raio: float in [24.0, 15.0]:
+		draw_arc(Vector2.ZERO, raio, -1.0, 4.4, 32, cor, 4.0, true)
+	draw_colored_polygon(PackedVector2Array([Vector2(3, -31), Vector2(3, -9), Vector2(16, -21)]), cor)
+	draw_set_transform(r.get_center(), 0.0, Vector2(u, u))
+	draw_string(FONTE, Vector2(-56, 40), PECAS["zerinho"][2], HORIZONTAL_ALIGNMENT_CENTER, 112.0, 19, cor)
 	draw_set_transform(Vector2.ZERO)

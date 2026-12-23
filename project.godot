@@ -3,7 +3,7 @@ config_version=5
 [application]
 
 config/name="Super Grau"
-config/version="2.0"
+config/version="2.1"
 config/icon="res://icone.png"
 run/main_scene="res://pista/jogo.tscn"
 run/main_scene.dedicated_server="res://rede/servidor.tscn"

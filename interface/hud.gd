@@ -7,6 +7,7 @@ const TEMPO_RESULTADO: float = 2.5
 const NOMES_MANOBRA: Dictionary[Pontuacao.Tipo, String] = {
 	Pontuacao.Tipo.GRAU: "Grau",
 	Pontuacao.Tipo.RL: "RL",
+	Pontuacao.Tipo.ZERINHO: "Borrachão",
 }
 
 @export var moto: Moto
@@ -33,6 +34,7 @@ var _tinha_placar: bool = false
 @onready var _detalhe: Label = $Manobra/Coluna/Detalhe
 @onready var _medidor: Control = $Manobra/Coluna/Medidor
 @onready var _ajuda: Label = $Ajuda
+@onready var _mapa: Minimapa = $Minimapa
 
 
 func _ready() -> void:
@@ -40,7 +42,9 @@ func _ready() -> void:
 	moto.trem.marcha_recusada.connect(_ao_recusar)
 	moto.pontuacao.terminou.connect(_ao_terminar_manobra)
 	moto.pontuacao.perdeu.connect(func(tipo: Pontuacao.Tipo) -> void:
-		_mostrar_resultado("%s perdido" % NOMES_MANOBRA[tipo]))
+		_mostrar_resultado("%s perdido" % _nome(tipo)))
+	partida.avisou.connect(_mostrar_resultado)
+	partida.comecou.connect(func() -> void: _tempo_resultado = 0.0)
 	atualizar_ajuda()
 
 
@@ -50,8 +54,12 @@ func _arrumar() -> void:
 	# Em sala, o placar fica no lugar da lista de teclas, que continua na pausa.
 	var em_sala: bool = Rede.na_sala() and Rede.andando
 	_ajuda.visible = em_sala or (not toque and _teclas_vistas < TEMPO_TECLAS)
-	# No toque, abaixo dos botões do alto e ao lado da embreagem.
-	_ajuda.offset_left = 260.0 if toque else 24.0
+	# No toque, o mapa e o placar ficam abaixo dos botões do alto e ao lado da embreagem.
+	var largura: float = get_viewport().get_visible_rect().size.x
+	var lado: float = 140.0 if toque else 176.0
+	_mapa.size = Vector2(lado, lado)
+	_mapa.position = Vector2(largura * 0.15 + 14.0, 84.0) if toque else Vector2(largura - lado - 24.0, 20.0)
+	_ajuda.offset_left = _mapa.position.x + lado + 14.0 if toque else 24.0
 	_ajuda.offset_top = 84.0 if toque else 20.0
 	if em_sala:
 		_ajuda.text = _placar()
@@ -83,18 +91,34 @@ func _mostrar_manobra() -> void:
 	var p: Pontuacao = moto.pontuacao
 	_total.text = partida.linha()
 	_contagem.text = partida.contagem()
-	_manobra.visible = p.tipo != Pontuacao.Tipo.NENHUMA
+	# Pneu patina por um instante em toda arrancada forte.
+	_manobra.visible = p.tipo != Pontuacao.Tipo.NENHUMA and (p.tipo != Pontuacao.Tipo.ZERINHO or p.tempo > 0.5)
 	if not _manobra.visible:
 		return
-	_titulo.text = "%s  %d°  %d pontos" % ["Raspadão" if moto.raspando() else NOMES_MANOBRA[p.tipo], roundi(rad_to_deg(absf(moto.arfagem()))), roundi(p.pontos)]
+	_medidor.visible = p.tipo != Pontuacao.Tipo.ZERINHO
+	if p.tipo == Pontuacao.Tipo.ZERINHO:
+		_titulo.text = "%s  %d pontos" % [_nome(p.tipo), roundi(p.pontos)]
+		_detalhe.text = "%.1f s   voltas: %.1f" % [p.tempo, p.voltas()] if _rodou() else "%.1f s   vire para rodar" % p.tempo
+		return
+	_titulo.text = "%s  %d°  %d pontos" % ["Raspadão" if moto.raspando() else _nome(p.tipo), roundi(rad_to_deg(absf(moto.arfagem()))), roundi(p.pontos)]
 	_detalhe.text = "%.1f s   %d m" % [p.tempo, roundi(p.distancia)]
-	if p.trocas > 0:
+	if moto.pose != Moto.Pose.NENHUMA:
+		_detalhe.text += "   %s: x%s" % [Moto.NOMES_POSE[moto.pose], str(Pontuacao.BONUS_POSE[moto.pose]).trim_suffix(".0").replace(".", ",")]
+	elif p.trocas > 0:
 		_detalhe.text += "   trocas de marcha: %d" % p.trocas
 	_medidor.call("mostrar", absf(moto.arfagem()), moto.ponto_de_equilibrio(p.tipo == Pontuacao.Tipo.GRAU))
 
 
+func _rodou() -> bool:
+	return moto.pontuacao.voltas() > 0.4
+
+
+func _nome(tipo: Pontuacao.Tipo) -> String:
+	return "Zerinho" if tipo == Pontuacao.Tipo.ZERINHO and _rodou() else NOMES_MANOBRA[tipo]
+
+
 func _ao_terminar_manobra(tipo: Pontuacao.Tipo, pontos: int, pouso_limpo: bool) -> void:
-	var texto: String = "%s: +%d pontos" % ["Raspadão" if moto.pontuacao.raspou else NOMES_MANOBRA[tipo], pontos]
+	var texto: String = "%s: +%d pontos" % ["Raspadão" if moto.pontuacao.raspou else _nome(tipo), pontos]
 	if tipo == Pontuacao.Tipo.RL and pouso_limpo:
 		texto += ", pouso limpo!"
 	_mostrar_resultado(texto)
@@ -132,10 +156,14 @@ func _texto_aviso(trem: TremDeForca) -> String:
 		return "Você caiu: %s para voltar" % Controles.nome_entrada("reiniciar")
 	if moto.raspando():
 		return "Raspando! Abaixe em %.1f s ou você cai" % maxf(Moto.RASPAR_MAX - moto.raspando_ha, 0.0)
+	if moto.pose != Moto.Pose.NENHUMA and moto.posando_ha > Moto.POSE_MAX * 0.4:
+		return "Volte à posição em %.1f s ou você cai" % maxf(Moto.POSE_MAX - moto.posando_ha, 0.0)
 	if not trem.ligado:
 		return "Motor desligado: segure a partida (%s)" % Controles.nome_entrada("partida")
 	if moto.manobra < 0 and moto.velocidade() < Moto.VELOCIDADE_MIN_RL and moto.traseira.no_chao:
 		return "RL precisa de embalo: acelere antes"
+	if moto.zerinho and not moto.queimando and moto.manobra == 0 and moto.linear_velocity.length() > Moto.VELOCIDADE_QUEIMAR:
+		return "Pare a moto para queimar o pneu"
 	if _recusada_ate > 0.0:
 		return "Troca recusada: giro alto demais"
 	if trem.marcha == 0 and trem.modo != TremDeForca.Modo.AUTOMATICO:

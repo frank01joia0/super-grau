@@ -69,6 +69,12 @@ func _livre(cidade: Cidade) -> void:
 		pontos.append(Vector3(x, 1, -119))
 	for d: int in range(0, int(cidade.estrada.get_baked_length()), 3):
 		pontos.append(cidade.estrada.sample_baked(d) + Vector3.UP)
+	# Onde se para nas entregas: a moto inteira cabe, e é rua.
+	for c: Array in Entrega.CLIENTES:
+		pontos.append(Vector3((c[1] as Vector2).x, 1, (c[1] as Vector2).y))
+	for l: Array in cidade.lojas:
+		pontos.append((l[1] as Vector3) + Vector3.UP)
+	_conferir("há lojas para as entregas", cidade.lojas.size() > 15, "%d lojas" % cidade.lojas.size())
 	var forma: SphereShape3D = SphereShape3D.new()
 	forma.radius = 0.9
 	var busca: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()

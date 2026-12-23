@@ -3,7 +3,7 @@ extends RefCounted
 ## O servidor do jogo, sem a parte de transporte: salas, vagas, validação e pontos.
 ## Roda no celular que criou a sala ou no servidor dedicado. Tudo que chega aqui é suspeito.
 
-const VERSAO: int = 3
+const VERSAO: int = 4
 const VAGAS: int = 8
 const SALAS_MAX: int = 200
 ## Sem letras e números que se confundem ao ditar.
@@ -324,7 +324,8 @@ func _pontuar(jogador: Jogador, e: EstadoMoto) -> void:
 		return
 	var passo: float = minf((e.ms - jogador.ultimo.ms) / 1000.0, 0.2)
 	jogador.pontuacao.avancar(passo, e.frente_no_chao, e.tras_no_chao, Moto.arfagem_de(base), e.giro.dot(base.x),
-		e.velocidade.dot(-base.z), Moto.inclinacao_de(base), e.marcha)
+		e.velocidade.dot(-base.z), Moto.inclinacao_de(base), e.marcha,
+		e.finos[9], e.giro.y, e.pose)
 
 
 func _correr(jogador: Jogador, e: EstadoMoto, agora: int) -> void:

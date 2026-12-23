@@ -107,6 +107,8 @@ func _physics_process(delta: float) -> void:
 	_moto.corpo = Input.get_axis("corpo_tras", "corpo_frente")
 	_moto.manobra = int(Input.is_action_pressed("grau")) - int(Input.is_action_pressed("rl"))
 	_moto.re = Input.is_action_pressed("re")
+	_moto.zerinho = Input.is_action_pressed("zerinho")
+	_moto.estilo = Input.is_action_pressed("estilo")
 
 	var trem: TremDeForca = _moto.trem
 	trem.manete = Controles.ler("embreagem", trem.manete, 10.0, 1.6, delta)
@@ -152,4 +154,6 @@ func _soltar_comandos() -> void:
 	_moto.trem.manete = 0.0
 	_moto.manobra = 0
 	_moto.re = false
+	_moto.zerinho = false
+	_moto.estilo = false
 	_moto.trem.partida = false

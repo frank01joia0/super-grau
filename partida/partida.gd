@@ -4,6 +4,8 @@ extends Node
 
 signal comecou
 signal acabou
+## Texto curto para o meio da tela.
+signal avisou(texto: String)
 
 const MOTO_TUTORIAL: String = "sahara_300"
 ## Texto, manobra, campo da Pontuacao e o mínimo dele.
@@ -42,7 +44,10 @@ var fim: bool = false
 ## Bateu o próprio recorde nesta partida.
 var recorde_novo: bool = false
 var passo: int = 0
+## Pedido em andamento, no modo de entregas.
+var entrega: Entrega
 
+var _marca: Node3D
 var _antes: Vector3
 var _era_sala: bool = false
 var _chegou: bool = false
@@ -53,6 +58,10 @@ var _portoes: Array[Node3D] = []
 func _ready() -> void:
 	for i: int in 2:
 		_portoes.append(_criar_portao(1.0 if i == 0 else 0.35))
+	_marca = _criar_marca()
+	moto.caiu.connect(func() -> void:
+		if entrega and entrega.levando:
+			entrega.quedas += 1)
 	moto.pontuacao.recorde = roundi(Recordes.ler("manobra", "melhor"))
 	moto.pontuacao.terminou.connect(_ao_terminar)
 	Rede.comecou.connect(_da_sala)
@@ -98,6 +107,10 @@ func preparar() -> void:
 	moto.trem.mudar_modo(TremDeForca.Modo.AUTOMATICO if modo == Modos.Modo.TUTORIAL else Controles.modo_cambio)
 	_antes = moto.global_position
 	_mostrar_portoes()
+	entrega = null
+	if modo == Modos.Modo.ENTREGAS:
+		_novo_pedido()
+	_marca.visible = entrega != null
 	comecou.emit()
 
 
@@ -150,6 +163,8 @@ func _physics_process(delta: float) -> void:
 				_terminar(0.0, moto.pontuacao.total)
 		Modos.Modo.TUTORIAL:
 			_ensinar(delta)
+		Modos.Modo.ENTREGAS:
+			_entregar(delta)
 	_antes = moto.global_position
 
 
@@ -167,6 +182,8 @@ func _terminar(segundos: float, pontos: int) -> void:
 
 func _ao_terminar(tipo: Pontuacao.Tipo, pontos: int, pouso_limpo: bool) -> void:
 	Recordes.melhorar("manobra", "melhor", pontos)
+	if entrega and entrega.levando:
+		entrega.pontos += pontos
 	if modo == Modos.Modo.TREINO:
 		for i: int in METAS.size():
 			var meta: Array = METAS[i]
@@ -176,6 +193,48 @@ func _ao_terminar(tipo: Pontuacao.Tipo, pontos: int, pouso_limpo: bool) -> void:
 		Recordes.gravar("tutorial", "feito", 1.0)
 		passo += 1
 		_terminar(0.0, 0)
+
+
+func _novo_pedido() -> void:
+	entrega = Entrega.sortear((get_node("../Pista") as Cidade).lojas, entrega.cliente if entrega else "")
+	_por_marca()
+
+
+func _por_marca() -> void:
+	_marca.global_position = entrega.alvo()
+	_marca.reset_physics_interpolation()
+	(_marca.get_node("Texto") as Label3D).text = entrega.cliente if entrega.levando else entrega.loja
+
+
+func _entregar(delta: float) -> void:
+	if moto.caido:
+		return
+	match entrega.avancar(delta, moto.global_position, moto.linear_velocity.length()):
+		Entrega.Evento.PEGOU:
+			avisou.emit("Pedido na mochila! Vale R$ %d" % entrega.valor)
+			_por_marca()
+		Entrega.Evento.ENTREGOU:
+			var ganhou: int = entrega.total()
+			Recordes.gravar("entregas", "dinheiro", dinheiro() + ganhou)
+			Recordes.gravar("entregas", "feitas", Recordes.ler("entregas", "feitas") + 1.0)
+			avisou.emit("Entregue! + R$ %d" % ganhou + (", com R$ %d de gorjeta" % entrega.gorjeta() if entrega.gorjeta() > 0 else ""))
+			_novo_pedido()
+		Entrega.Evento.ATRASOU:
+			avisou.emit("Demorou demais: o cliente cancelou")
+			_novo_pedido()
+
+
+static func dinheiro() -> int:
+	return roundi(Recordes.ler("entregas", "dinheiro"))
+
+
+## Para onde ir agora, ou INF se tanto faz.
+func alvo() -> Vector3:
+	if entrega:
+		return entrega.alvo()
+	if modo == Modos.Modo.CORRIDA and not fim and portao < Modos.PORTOES.size():
+		return Modos.PORTOES[portao]
+	return Vector3.INF
 
 
 static func cumprida(meta: int) -> bool:
@@ -228,6 +287,9 @@ func linha() -> String:
 			return "Faltam %s    %d pontos" % [Modos.relogio(0.0 if fim else Modos.DURACAO_MANOBRAS - maxf(tempo, 0.0)), pontos]
 		Modos.Modo.TUTORIAL:
 			return "Tutorial: %d de %d" % [mini(passo + 1, PASSOS_TUTORIAL.size()), PASSOS_TUTORIAL.size()]
+		Modos.Modo.ENTREGAS:
+			var relogio: String = "    Faltam %s" % Modos.relogio(entrega.faltam) if entrega.levando else ""
+			return "R$ %d    Entregas: %d%s" % [dinheiro(), roundi(Recordes.ler("entregas", "feitas")), relogio]
 	return "Total: %d    Recorde: %d" % [pontos, moto.pontuacao.recorde]
 
 
@@ -248,6 +310,10 @@ func instrucao() -> String:
 			if not cumprida(i):
 				return METAS[i][0]
 		return "Todas as metas cumpridas!"
+	if entrega:
+		var perto: bool = moto.global_position.distance_to(entrega.alvo()) < Entrega.RAIO
+		return "Pare aqui" if perto else "%s: %s (%d m)" % ["Leve para" if entrega.levando else "Pegue o pedido",
+			entrega.cliente if entrega.levando else entrega.loja, roundi(moto.global_position.distance_to(entrega.alvo()))]
 	if modo == Modos.Modo.CORRIDA and em_sala() and portao == Modos.PORTOES.size():
 		return "Chegou! Esperando os outros"
 	return ""
@@ -305,6 +371,40 @@ func _criar_portao(forca: float) -> Node3D:
 	texto.outline_size = 24
 	texto.position.y = 5.5
 	texto.modulate = Color(COR_PORTAO, forca)
+	no.add_child(texto)
+	no.visible = false
+	add_child(no)
+	return no
+
+
+## Coluna de luz onde parar, vista de longe.
+func _criar_marca() -> Node3D:
+	var no: Node3D = Node3D.new()
+	var luz: StandardMaterial3D = StandardMaterial3D.new()
+	luz.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	luz.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	luz.cull_mode = BaseMaterial3D.CULL_DISABLED
+	luz.albedo_color = Color(COR_PORTAO, 0.28)
+	var coluna: CylinderMesh = CylinderMesh.new()
+	coluna.top_radius = 2.5
+	coluna.bottom_radius = 2.5
+	coluna.height = 14.0
+	coluna.cap_top = false
+	coluna.radial_segments = 24
+	coluna.rings = 1
+	coluna.material = luz
+	var malha: MeshInstance3D = MeshInstance3D.new()
+	malha.mesh = coluna
+	malha.position.y = 7.0
+	malha.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	no.add_child(malha)
+	var texto: Label3D = Label3D.new()
+	texto.name = "Texto"
+	texto.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	texto.font_size = 72
+	texto.pixel_size = 0.012
+	texto.outline_size = 20
+	texto.position.y = 5.0
 	no.add_child(texto)
 	no.visible = false
 	add_child(no)

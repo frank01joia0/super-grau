@@ -55,6 +55,7 @@ func _dedos() -> void:
 	_soltar(0)
 	await _passos(60)
 	_conferir("soltar zera tudo", _moto.acelerador == 0.0 and _moto.corpo == 0.0, "")
+	_conferir("zerinho aparece parada, e estilo só no grau", _toque.aparece("zerinho") and not _toque.aparece("estilo"), "")
 	_conferir("ré aparece com a moto parada", _toque.aparece("re"), "")
 	for caso: Array in [["grau", 1], ["rl", -1]]:
 		_tocar(0, _centro(caso[0]))

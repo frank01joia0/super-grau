@@ -18,7 +18,9 @@ var tras_no_chao: bool = false
 var frente_na_terra: bool = false
 var tras_na_terra: bool = false
 var marcha: int = 0
-## Seta ligada: -1 esquerda, 1 direita. Viaja no mesmo byte da marcha.
+## Moto.Pose; com a seta, viaja no mesmo byte da marcha.
+var pose: int = 0
+## Seta ligada: -1 esquerda, 1 direita.
 var seta: int = 0
 var posicao: Vector3 = Vector3.ZERO
 var rotacao: Quaternion = Quaternion.IDENTITY
@@ -49,6 +51,7 @@ static func da_moto(moto: Moto, agora: int) -> EstadoMoto:
 	e.tras_na_terra = moto.traseira.na_terra
 	e.marcha = trem.marcha
 	e.seta = moto.seta
+	e.pose = moto.pose
 	e.posicao = moto.global_position
 	e.rotacao = moto.global_basis.get_rotation_quaternion()
 	e.velocidade = moto.linear_velocity
@@ -72,6 +75,7 @@ func aplicar(moto: Moto, delta: float) -> void:
 	trem.manete = finos[5]
 	trem.marcha = marcha
 	moto.seta = seta
+	moto.pose = pose as Moto.Pose
 	trem.ligado = ligado
 	trem.cortando = cortando
 	trem.partida = partida
@@ -102,7 +106,7 @@ func para_bytes() -> PackedByteArray:
 	for i: int in 8:
 		juntos |= int(sinais[i]) << i
 	b.encode_u8(5, juntos)
-	b.encode_u8(6, marcha | (seta + 1) << 4)
+	b.encode_u8(6, marcha | (seta + 1) << 4 | pose << 6)
 	for i: int in 3:
 		b.encode_float(7 + i * 4, posicao[i])
 		b.encode_s16(27 + i * 2, _curto(velocidade[i] * 100.0))
@@ -138,7 +142,8 @@ static func de_bytes(b: PackedByteArray) -> EstadoMoto:
 	e.frente_na_terra = juntos & 64
 	e.tras_na_terra = juntos & 128
 	e.marcha = b.decode_u8(6) & 15
-	e.seta = (b.decode_u8(6) >> 4) - 1
+	e.seta = (b.decode_u8(6) >> 4 & 3) - 1
+	e.pose = b.decode_u8(6) >> 6
 	for i: int in 3:
 		e.posicao[i] = b.decode_float(7 + i * 4)
 		e.velocidade[i] = b.decode_s16(27 + i * 2) / 100.0

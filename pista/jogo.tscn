@@ -14,6 +14,8 @@
 [ext_resource type="PackedScene" path="res://interface/resultado.tscn" id="12"]
 [ext_resource type="Script" path="res://interface/painel_moto.gd" id="13"]
 
+[ext_resource type="Script" path="res://interface/minimapa.gd" id="14"]
+
 [sub_resource type="ProceduralSkyMaterial" id="ceu_mat"]
 sky_top_color = Color(0.2, 0.42, 0.75, 1)
 sky_horizon_color = Color(0.72, 0.8, 0.86, 1)
@@ -142,6 +144,12 @@ horizontal_alignment = 1
 theme_type_variation = &"Lista"
 offset_left = 24.0
 offset_top = 20.0
+
+[node name="Minimapa" type="Control" parent="Hud" node_paths=PackedStringArray("moto", "partida", "remotas")]
+script = ExtResource("14")
+moto = NodePath("../../Moto")
+partida = NodePath("../../Partida")
+remotas = NodePath("../../Remotas")
 
 [node name="CamadaToque" type="CanvasLayer" parent="."]
 

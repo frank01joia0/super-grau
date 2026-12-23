@@ -24,6 +24,8 @@ var fino: Construtor = Construtor.new()
 var colisoes: Array[Array] = []
 ## Letreiros: [Transform3D, texto, altura, cor].
 var letreiros: Array[Array] = []
+## [nome, porta (Transform3D), com +Z para a rua].
+var lojas: Array[Array] = []
 
 var _sorte: RandomNumberGenerator
 var _loja: int = 0
@@ -169,6 +171,7 @@ func comercio(largura: float, fundo: float) -> void:
 	# Platibanda com o letreiro.
 	grosso.caixa(&"liso", Vector3(0, h - 1.5, -0.02), Vector3(w * 0.96, 1.05, 0.16), faixa)
 	letreiros.append([grosso.base * Transform3D(Basis.IDENTITY, Vector3(0, h - 0.97, 0.075)), LOJAS[_loja % LOJAS.size()], minf(0.5, w * 0.92 / 12.0), Color.WHITE])
+	lojas.append([LOJAS[_loja % LOJAS.size()], grosso.base])
 	_loja += 1
 	# Toldo listrado.
 	var listras: int = int(w * 0.9 / 0.5)

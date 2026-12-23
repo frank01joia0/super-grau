@@ -9,6 +9,12 @@ signal bateu(forca: float)
 ## Ajuda de equilíbrio em grau e RL.
 enum Ajuda { INICIANTE, NORMAL, DESLIGADA }
 
+## O que o piloto faz com o corpo durante o grau.
+enum Pose { NENHUMA, SEM_MAO, PE_NO_CHAO, PERNA_CRUZADA }
+
+const NOMES_POSE: Dictionary[Pose, String] = {
+	Pose.SEM_MAO: "sem a mão", Pose.PE_NO_CHAO: "pé no chão", Pose.PERNA_CRUZADA: "perna cruzada",
+}
 const NOMES_AJUDA: Dictionary[Ajuda, String] = {
 	Ajuda.INICIANTE: "Iniciante",
 	Ajuda.NORMAL: "Normal",
@@ -60,6 +66,16 @@ const VELOCIDADE_MIN_RL: float = 4.0
 ## Passo de quem empurra a moto para trás com os pés (m/s), e a força disso (m/s²).
 const VELOCIDADE_RE: float = 1.2
 const EMPURRAO_RE: float = 2.0
+## Borrachão e zerinho: começa quase parado (m/s), roda nesta guinada (rad/s) e deita para dentro.
+const VELOCIDADE_QUEIMAR: float = 2.5
+const GIRO_ZERINHO: float = 2.6
+const INCLINACAO_ZERINHO: float = deg_to_rad(13.0)
+## Parte da aderência que sobra no pneu que patina.
+const ADERENCIA_QUEIMANDO: float = 0.3
+## Manobra com o corpo: segura até aqui (s), balançando cada vez mais (rad).
+const POSE_MAX: float = 4.0
+const ANGULO_POSE: float = deg_to_rad(20.0)
+const BALANCO_POSE: float = deg_to_rad(9.0)
 const CAMADA_PISO: int = 1
 const GRUPO_TERRA: StringName = &"terra"
 
@@ -95,6 +111,10 @@ var corpo: float = 0.0
 var manobra: int = 0
 ## Empurrar para trás com os pés.
 var re: bool = false
+## Queimar o pneu; com o guidão virado, a moto roda.
+var zerinho: bool = false
+## Fazer uma manobra com o corpo no grau. A cada aperto, a próxima.
+var estilo: bool = false
 var ajuda: Ajuda = Ajuda.INICIANTE
 ## Moto de outro jogador: não simula nada, só mostra o que chega pela rede.
 var remota: bool = false
@@ -111,6 +131,12 @@ var traseira: Roda = Roda.new()
 ## Ângulo do guidão em rad, positivo para a direita.
 var esterco: float = 0.0
 
+var pose: Pose = Pose.NENHUMA
+## Há quanto tempo o piloto está fora da posição (s). Em POSE_MAX, cai.
+var posando_ha: float = 0.0
+## O pneu está patinando a pedido do piloto.
+var queimando: bool = false
+
 ## Seta ligada: -1 esquerda, 1 direita.
 var seta: int = 0
 ## Cor da pintura, em Catalogo.CORES.
@@ -121,6 +147,7 @@ var cor: int = 0:
 			($Visual as VisualMoto).pintar()
 
 ## Quanto a moto já virou para o lado da seta (rad).
+var _ultima_pose: int = 0
 var _virou: float = 0.0
 var _direcao_suave: float = 0.0
 ## Manobra que o botão começou; vale até a roda voltar ao chão.
@@ -214,6 +241,9 @@ func reposicionar(destino: Transform3D, velocidade_inicial: float = 0.0) -> void
 	corpo_suave = 0.0
 	_conduzida = 0
 	raspando_ha = 0.0
+	pose = Pose.NENHUMA
+	posando_ha = 0.0
+	queimando = false
 	trem.reiniciar(velocidade_inicial)
 	pontuacao.cair()
 	seta = 0
@@ -234,7 +264,7 @@ func _integrate_forces(estado: PhysicsDirectBodyState3D) -> void:
 		-0.5 * DENSIDADE_AR * dados.arrasto_cda * linear_velocity.length() * linear_velocity)
 	if caido:
 		return
-	if batida > BATIDA_MIN or _passou_do_ponto() or _raspar(estado):
+	if batida > BATIDA_MIN or _passou_do_ponto() or _raspar(estado) or _posar(estado.step):
 		_cair()
 		return
 
@@ -256,7 +286,14 @@ func _integrate_forces(estado: PhysicsDirectBodyState3D) -> void:
 	# Com a moto deitada, o mesmo ângulo de guidão vira mais no chão (1/cos).
 	esterco = atan(curvatura * dados.entre_eixos * cos(inclinacao()))
 	esterco = clampf(esterco + CONTRA_ESTERCO * falta_guinada, -dados.esterco_max, dados.esterco_max)
-	_equilibrar(estado, atan(curvatura * v * v / GRAVIDADE))
+	queimando = _pode_queimar()
+	var deitar: float = atan(curvatura * v * v / GRAVIDADE)
+	if queimando:
+		deitar = _direcao_suave * INCLINACAO_ZERINHO
+		esterco = _direcao_suave * dados.esterco_max * 0.6
+	elif pose != Pose.NENHUMA:
+		deitar += sin(posando_ha * 5.0) * BALANCO_POSE * posando_ha / POSE_MAX
+	_equilibrar(estado, deitar)
 
 	trem.acelerador = acelerador
 	# Frente leve, a poucos graus do chão, ainda não é grau: o automático pode trocar.
@@ -281,13 +318,17 @@ func _integrate_forces(estado: PhysicsDirectBodyState3D) -> void:
 
 	if _conduzida != 0:
 		freio_frente = _conduzir(estado, v, freio_frente)
-	if re:
+	if queimando:
+		freio_frente = 1.0
+		_queimar(estado)
+	elif re:
 		_dar_re(estado, v)
 	_cuidar_da_seta(estado.step)
 	_simular_roda(estado, dianteira, esterco, freio_frente * dados.freio_dianteiro_max)
 	_simular_roda(estado, traseira, 0.0, freio_traseiro * dados.freio_traseiro_max)
 	pontuacao.avancar(estado.step, dianteira.no_chao, traseira.no_chao, arfagem(),
-		angular_velocity.dot(global_basis.x), v, inclinacao(), trem.marcha)
+		angular_velocity.dot(global_basis.x), v, inclinacao(), trem.marcha,
+		traseira.deslize, angular_velocity.y, pose)
 
 
 ## Faz a manobra do botão e, solto ele, pousa macio. Devolve o freio dianteiro a usar.
@@ -332,6 +373,40 @@ func _dar_re(estado: PhysicsDirectBodyState3D, v: float) -> void:
 		return
 	var empurrao: float = clampf((-VELOCIDADE_RE - v) * 4.0, -EMPURRAO_RE, EMPURRAO_RE)
 	estado.apply_central_force(-global_basis.z * empurrao * mass)
+
+
+## Para começar, quase parada; rodando, a traseira anda de lado e pode ir mais rápido.
+func _pode_queimar() -> bool:
+	return zerinho and manobra == 0 and trem.ligado and dianteira.no_chao and traseira.no_chao \
+		and absf(velocidade()) < VELOCIDADE_QUEIMAR and linear_velocity.length() < VELOCIDADE_QUEIMAR * (2.0 if queimando else 1.0)
+
+
+## A frente fica presa no lugar, o motor gira alto e a traseira roda em volta dela.
+func _queimar(estado: PhysicsDirectBodyState3D) -> void:
+	if trem.marcha == 0:
+		trem.descer()
+	# Com a roda patinando, o automático subiria as marchas.
+	trem.frente_no_chao = false
+	trem.acelerador = clampf((dados.corte_giro * 0.8 - trem.rpm()) / 1500.0 + 0.3, 0.0, 1.0)
+	var falta: float = -_direcao_suave * GIRO_ZERINHO - angular_velocity.y
+	estado.apply_torque(Vector3.UP * falta * 80.0 * dados.inercia.y)
+	var ponta: Vector3 = global_basis * (dianteira.cubo_estendido - center_of_mass)
+	var fuga: Vector3 = (linear_velocity + angular_velocity.cross(ponta)).slide(Vector3.UP)
+	estado.apply_central_force((-fuga * 12.0).limit_length(12.0) * mass)
+
+
+## Manobra com o corpo, só no meio do grau. Devolve true se demorou demais e o piloto cai.
+func _posar(passo: float) -> bool:
+	var minimo: float = ANGULO_POSE if pose == Pose.NENHUMA else Pontuacao.ANGULO_MIN
+	if not estilo or dianteira.no_chao or raspando() or arfagem() < minimo:
+		pose = Pose.NENHUMA
+		posando_ha = maxf(posando_ha - passo, 0.0)
+		return false
+	if pose == Pose.NENHUMA:
+		_ultima_pose = _ultima_pose % (Pose.size() - 1) + 1
+		pose = _ultima_pose as Pose
+	posando_ha += passo
+	return posando_ha > POSE_MAX
 
 
 ## Inércia em torno do pneu de apoio, não do centro de massa.
@@ -434,6 +509,9 @@ func _cair() -> void:
 		_rumo_na_queda = rumo.normalized()
 	# Sem o piloto, a moto tomba de lado; reta demais, ficaria em pé sobre o guidão.
 	angular_velocity += global_basis.z * TOMBO
+	pose = Pose.NENHUMA
+	posando_ha = 0.0
+	queimando = false
 	pontuacao.cair()
 	_mudar_queda(true)
 	caiu.emit()
@@ -516,6 +594,8 @@ func _aplicar_contato(estado: PhysicsDirectBodyState3D, roda: Roda, eixo: Vector
 		/ maxf(absf(v_frente), VELOCIDADE_MIN_DERIVA)
 	roda.na_terra = (toque["collider"] as Node).is_in_group(GRUPO_TERRA)
 	var limite: float = roda.carga * dados.aderencia * (dados.aderencia_terra if roda.na_terra else 1.0)
+	if queimando and roda == traseira:
+		limite *= ADERENCIA_QUEIMANDO
 
 	var pneu: Vector2
 	if roda == traseira:
