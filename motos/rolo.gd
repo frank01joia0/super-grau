@@ -21,6 +21,7 @@ var v: float = 0.0
 
 var _trem: TremDeForca
 var _massa: float
+var _reducao: float
 ## Parte da força que só acelera o motor e a roda; o rolo devolve essa conta.
 var _giratoria: float
 var _freada: float
@@ -39,8 +40,8 @@ func puxar(trem: TremDeForca, dados: DadosMoto) -> void:
 	var fim: float = dados.corte_giro * por_giro
 	# Rolo do tamanho da moto: a puxada dura o mesmo na CG e na S1000RR.
 	_massa = dados.potencia_cv() * 735.5 * 0.6 * DURACAO * 2.0 / (fim * fim - v * v)
-	var reducao: float = dados.relacoes[marcha - 1] * dados.reducao_primaria * dados.reducao_final
-	_giratoria = (dados.inercia_roda_traseira + dados.inercia_motor * reducao * reducao * TremDeForca.RENDIMENTO) / (dados.raio_traseiro * dados.raio_traseiro * _massa)
+	_reducao = dados.relacoes[marcha - 1] * dados.reducao_primaria * dados.reducao_final
+	_giratoria = (dados.inercia_roda_traseira + dados.inercia_motor * _reducao * _reducao * TremDeForca.RENDIMENTO) / (dados.raio_traseiro * dados.raio_traseiro * _massa)
 	trem.mudar_modo(TremDeForca.Modo.SEMIAUTOMATICO)
 	trem.reiniciar(v)
 	trem.marcha = marcha
@@ -52,13 +53,15 @@ func avancar(passo: float) -> bool:
 	match fase:
 		Fase.PUXANDO:
 			_trem.acelerador = 1.0
+			# Enquanto a embreagem patina, a força medida não é a do motor.
+			var presa: bool = absf(_trem.motor - _trem.roda * _reducao) < _trem.motor * 0.002
 			var forca: float = _trem.avancar(passo, v, INF, 0.0, _massa)
 			v += forca / _massa * passo
 			var giro: float = _trem.rpm()
 			if _trem.cortando or not _trem.ligado:
 				fase = Fase.FREANDO
 				_freada = v / PARADA
-			elif _trem.acoplamento > 0.99 and (curva.is_empty() or giro >= curva[-1].x + PASSO_CURVA):
+			elif presa and _trem.acoplamento > 0.99 and (curva.is_empty() or giro >= curva[-1].x + PASSO_CURVA):
 				curva.append(Vector2(giro, forca * (1.0 + _giratoria) * v / 735.5))
 		Fase.FREANDO:
 			_trem.acelerador = 0.0

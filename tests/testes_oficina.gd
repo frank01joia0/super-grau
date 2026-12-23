@@ -79,6 +79,10 @@ func _rolo() -> void:
 		var esperado: float = dados.potencia_cv() * TremDeForca.RENDIMENTO
 		_conferir("%s: rolo mede a potência na roda" % caso[0], absf(medido / esperado - 1.0) < 0.06 and rolo.curva.size() > 30 and passos < 120 * 15,
 			"%.1f de %.1f cv em %.1f s" % [medido, esperado, passos / 120.0])
+		var pior: float = 0.0
+		for p: Vector2 in rolo.curva:
+			pior = maxf(pior, absf(Rolo.torque(p) * 9.80665 / (dados.curva_torque.sample(p.x) * TremDeForca.RENDIMENTO) - 1.0))
+		_conferir("%s: a curva inteira bate com o motor" % caso[0], pior < 0.06, "%.1f%%, de %d a %d rpm" % [pior * 100.0, rolo.curva[0].x, rolo.curva[-1].x])
 
 
 ## Com as peças a moto anda, acelera e para sem cair na ajuda de iniciante.
