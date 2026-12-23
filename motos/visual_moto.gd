@@ -1,0 +1,210 @@
+class_name VisualMoto
+extends Node3D
+## Modelo da moto: anima rodas, suspensão, guidão, manetes, pedais, painel e luzes.
+
+const PASTA: String = "res://modelos/"
+const ELOS_POR_VOLTA: float = 22.0
+const MANETE: float = 0.32
+const PEDAL: float = 0.18
+## Inclinação dos relógios em relação ao chão, igual à do modelo.
+const EIXO_PONTEIRO: Vector3 = Vector3(0, 0.7317, 0.6816)
+## Distâncias (m) em que entram os modelos simples: o de poucas peças e o de uma só.
+const MEDIA: float = 16.0
+const LONGE: float = 45.0
+const PASTA_LONGE: String = "res://modelos/longe/"
+const PISCA: float = 0.7
+const PLACA: String = "GRA0U26"
+
+var _pecas: Dictionary[String, Node3D] = {}
+var _materiais: Dictionary[String, StandardMaterial3D] = {}
+## Por amortecedor: a peça, o apoio na balança e o vetor entre eles em repouso.
+var _amortecedores: Array[Array] = []
+var _tela: Label3D
+var _logos: Array[Label3D] = []
+var _marcha: int = 0
+var _toque_cambio: float = 0.0
+var _descanso_balanca: float
+
+@onready var _moto: Moto = get_parent() as Moto
+
+
+func _ready() -> void:
+	var dados: DadosMoto = _moto.dados
+	var modelo: Node3D = (load(PASTA + dados.id() + ".glb") as PackedScene).instantiate() as Node3D
+	add_child(modelo)
+	for no: Node in modelo.find_children("*", "Node3D", true, false):
+		_pecas[String(no.name)] = no as Node3D
+		if no is MeshInstance3D:
+			_separar_materiais(no as MeshInstance3D)
+	_criar_niveis(modelo)
+	_materiais["Corrente"].albedo_texture = _textura_corrente()
+	_materiais["Corrente"].albedo_color = Color.WHITE
+	for nome: String in ["AmortecedorC", "AmortecedorD", "AmortecedorE"]:
+		if nome in _pecas:
+			_amortecedores.append([_pecas[nome], _pecas[nome + "Base"], _ate(_pecas[nome], _pecas[nome + "Base"])])
+	_descanso_balanca = _angulo_balanca()
+
+	for lado: String in ["D", "E"]:
+		var logo: Label3D = _texto(_pecas["Logo" + lado], Catalogo.logo(dados.id()), 0.045, Color.WHITE)
+		_logos.append(logo)
+		logo.rotation.y = PI / 2.0 if lado == "D" else -PI / 2.0
+	pintar()
+	_texto(_pecas["Placa"], PLACA, 0.036, Color(0.05, 0.05, 0.08)).rotation.x = -0.25
+	_tela = _texto(_pecas["Tela"], "", 0.03, Color(0.75, 0.92, 1.0))
+	_tela.quaternion = Quaternion(Vector3.BACK, EIXO_PONTEIRO)
+	if "PonteiroGiro" in _pecas:
+		_tela.pixel_size *= 0.5
+	_materiais["Farol"].emission_enabled = true
+	_materiais["Farol"].emission = Color(1, 0.95, 0.82)
+	_materiais["Lanterna"].emission_enabled = true
+	_materiais["Lanterna"].emission = Color(1, 0.03, 0.02)
+	for nome: String in ["PiscaE", "PiscaD"]:
+		_materiais[nome].emission = Color(1, 0.45, 0.02)
+
+
+func pintar() -> void:
+	var cor: Color = Catalogo.cor(_moto.dados.id(), _moto.cor)
+	_materiais["Pintura"].albedo_color = cor
+	for logo: Label3D in _logos:
+		logo.modulate = Color(0.95, 0.95, 0.95) if cor.get_luminance() < 0.6 else Color(0.08, 0.08, 0.1)
+
+
+## O modelo cheio some de longe; no lugar entram as malhas de `ferramentas/gerar_lods.gd`.
+func _criar_niveis(modelo: Node3D) -> void:
+	var id: String = _moto.dados.id()
+	for malha: Node in modelo.find_children("*", "MeshInstance3D", true, false):
+		Qualidade.alcance(malha as GeometryInstance3D, 0.0, MEDIA)
+	for parte: String in ["Corpo", "Direcao", "RodaDianteira", "RodaTraseira"]:
+		var pai: Node3D = modelo if parte == "Corpo" else _pecas[parte]
+		pai.add_child(_nivel("%s_%s" % [id, parte], _materiais, MEDIA, LONGE))
+	modelo.add_child(_nivel(id + "_longe", _materiais, LONGE, 0.0))
+
+
+## Uma malha de média ou longa distância. As superfícies usam os materiais de mesmo nome.
+static func _nivel(nome: String, materiais: Dictionary[String, StandardMaterial3D], de: float, ate: float) -> MeshInstance3D:
+	if "Cores" not in materiais:
+		materiais["Cores"] = StandardMaterial3D.new()
+		materiais["Cores"].vertex_color_use_as_albedo = true
+		materiais["Cores"].vertex_color_is_srgb = true
+		materiais["Cores"].roughness = 0.6
+		materiais["Cores"].metallic = 0.1
+	var no: MeshInstance3D = MeshInstance3D.new()
+	no.mesh = load(PASTA_LONGE + nome + ".res") as Mesh
+	for i: int in no.mesh.get_surface_count():
+		no.set_surface_override_material(i, materiais[(no.mesh as ArrayMesh).surface_get_name(i)])
+	Qualidade.alcance(no, de, ate)
+	return no
+
+
+## Onde ficam as mãos e os pés do piloto, no espaço da moto.
+func ponto(nome: String) -> Vector3:
+	return to_local(_pecas[nome].global_position)
+
+
+func _physics_process(delta: float) -> void:
+	var frente: Moto.Roda = _moto.dianteira
+	var tras: Moto.Roda = _moto.traseira
+	var trem: TremDeForca = _moto.trem
+	# Gira em torno da coluna de direção, que é inclinada pelo caster.
+	var pivo: Vector3 = frente.cubo_estendido
+	var giro: Basis = Basis(frente.eixo_suspensao, -_moto.esterco)
+	_pecas["Direcao"].transform = Transform3D(giro, pivo - giro * pivo)
+	_pecas["Garfo"].position = frente.eixo_suspensao * frente.compressao
+	_pecas["RodaDianteira"].rotation.x = -frente.giro
+	_pecas["RodaTraseira"].position = tras.cubo_estendido + tras.eixo_suspensao * tras.compressao
+	_pecas["RodaTraseira"].rotation.x = -tras.giro
+	_pecas["Balanca"].rotation.x = _angulo_balanca() - _descanso_balanca
+	for a: Array in _amortecedores:
+		var repouso: Vector3 = a[2]
+		var agora: Vector3 = _ate(a[0], a[1])
+		var estica: float = agora.length() / repouso.length()
+		var direcao: Basis = Basis(Quaternion(Vector3.UP, repouso.normalized()))
+		(a[0] as Node3D).basis = Basis(Quaternion(repouso.normalized(), agora.normalized())) \
+			* direcao * Basis.from_scale(Vector3(1, estica, 1)) * direcao.inverse()
+	_materiais["Corrente"].uv1_offset.x = tras.giro / TAU * ELOS_POR_VOLTA
+
+	_pecas["ManeteFreio"].rotation.y = -_moto.freio_dianteiro * MANETE
+	_pecas["ManeteEmbreagem"].rotation.y = trem.manete * MANETE
+	_pecas["PedalFreio"].rotation.x = -_moto.freio_traseiro * PEDAL
+	if trem.marcha != _marcha:
+		_toque_cambio = signf(trem.marcha - _marcha)
+		_marcha = trem.marcha
+	_toque_cambio = move_toward(_toque_cambio, 0.0, delta * 6.0)
+	_pecas["PedalCambio"].rotation.x = _toque_cambio * PEDAL
+
+	var km_h: float = absf(_moto.velocidade()) * 3.6
+	var marcha: String = "N" if trem.marcha == 0 else str(trem.marcha)
+	if "PonteiroGiro" in _pecas:
+		_apontar(_pecas["PonteiroGiro"], trem.rpm() / 12000.0)
+		_apontar(_pecas["PonteiroVelocidade"], km_h / 160.0)
+		_tela.text = marcha
+	else:
+		_tela.text = "%d\n%s   %.1f" % [km_h, marcha, trem.rpm() / 1000.0]
+	_materiais["Farol"].emission_energy_multiplier = 2.5 if trem.ligado else 0.0
+	var freando: bool = maxf(_moto.freio_dianteiro, _moto.freio_traseiro) > 0.05
+	_materiais["Lanterna"].emission_energy_multiplier = 4.0 if freando else 0.6
+	# Caída, a moto liga o alerta.
+	_materiais["PiscaE"].emission_enabled = piscou() and (_moto.caido or _moto.seta < 0)
+	_materiais["PiscaD"].emission_enabled = piscou() and (_moto.caido or _moto.seta > 0)
+
+
+static func piscou() -> bool:
+	return fmod(Time.get_ticks_msec() / 1000.0, PISCA) < PISCA / 2.0
+
+
+func _angulo_balanca() -> float:
+	var roda: Moto.Roda = _moto.traseira
+	var braco: Vector3 = roda.cubo_estendido + roda.eixo_suspensao * roda.compressao - _pecas["Balanca"].position
+	return atan2(-braco.y, braco.z)
+
+
+func _ate(de: Node3D, ate: Node3D) -> Vector3:
+	return to_local(ate.global_position) - to_local(de.global_position)
+
+
+## `quanto`: 0 no começo da escala, 1 no fim.
+func _apontar(ponteiro: Node3D, quanto: float) -> void:
+	ponteiro.basis = Basis(EIXO_PONTEIRO, deg_to_rad(135.0 - 270.0 * clampf(quanto, 0.0, 1.0)))
+
+
+## Cada moto precisa de materiais próprios: a cor e as luzes mudam.
+func _separar_materiais(malha: MeshInstance3D) -> void:
+	for i: int in malha.mesh.get_surface_count():
+		var original: StandardMaterial3D = malha.mesh.surface_get_material(i) as StandardMaterial3D
+		var nome: String = original.resource_name
+		if nome not in _materiais:
+			_materiais[nome] = original.duplicate() as StandardMaterial3D
+		malha.set_surface_override_material(i, _materiais[nome])
+
+
+func _texto(onde: Node3D, conteudo: String, altura: float, cor: Color) -> Label3D:
+	var rotulo: Label3D = Label3D.new()
+	rotulo.text = conteudo
+	rotulo.font_size = 64
+	rotulo.pixel_size = altura / 64.0
+	rotulo.outline_size = 0
+	rotulo.modulate = cor
+	rotulo.double_sided = false
+	rotulo.alpha_cut = Label3D.ALPHA_CUT_DISCARD
+	rotulo.line_spacing = -18.0
+	Qualidade.alcance(rotulo, 0.0, MEDIA)
+	onde.add_child(rotulo)
+	return rotulo
+
+
+## Dois elos por repetição: um de placas largas, outro estreito, com os pinos.
+func _textura_corrente() -> ImageTexture:
+	var imagem: Image = Image.create(64, 32, true, Image.FORMAT_RGB8)
+	for x: int in 64:
+		for y: int in 32:
+			var u: float = fposmod(x / 32.0, 1.0)
+			var meia: float = 0.30 + 0.16 * cos(u * TAU)
+			var fora: float = absf(y / 31.0 - 0.5)
+			var cor: Color = Color(0.33, 0.31, 0.28) if x < 32 else Color(0.22, 0.21, 0.19)
+			if fora > meia:
+				cor = Color(0.02, 0.02, 0.02)
+			elif Vector2(minf(u, 1.0 - u), fora).length() < 0.13:
+				cor = Color(0.62, 0.6, 0.56)
+			imagem.set_pixel(x, y, cor)
+	imagem.generate_mipmaps()
+	return ImageTexture.create_from_image(imagem)

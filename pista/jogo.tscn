@@ -1,0 +1,318 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://pista/jogo.gd" id="1"]
+[ext_resource type="Script" path="res://partida/partida.gd" id="2"]
+[ext_resource type="PackedScene" path="res://motos/moto.tscn" id="3"]
+[ext_resource type="Script" path="res://camera/camera_perseguicao.gd" id="4"]
+[ext_resource type="Script" path="res://interface/hud.gd" id="5"]
+[ext_resource type="Script" path="res://interface/menu_pausa.gd" id="6"]
+[ext_resource type="Script" path="res://interface/medidor_angulo.gd" id="7"]
+[ext_resource type="Script" path="res://interface/toque.gd" id="8"]
+[ext_resource type="Script" path="res://rede/motos_remotas.gd" id="9"]
+[ext_resource type="PackedScene" path="res://interface/menu_rede.tscn" id="10"]
+[ext_resource type="PackedScene" path="res://interface/menu_inicial.tscn" id="11"]
+[ext_resource type="PackedScene" path="res://interface/resultado.tscn" id="12"]
+[ext_resource type="Script" path="res://interface/painel_moto.gd" id="13"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ceu_mat"]
+sky_top_color = Color(0.2, 0.42, 0.75, 1)
+sky_horizon_color = Color(0.72, 0.8, 0.86, 1)
+ground_bottom_color = Color(0.3, 0.32, 0.25, 1)
+ground_horizon_color = Color(0.72, 0.8, 0.86, 1)
+
+[sub_resource type="Sky" id="ceu"]
+sky_material = SubResource("ceu_mat")
+
+[sub_resource type="Environment" id="ambiente"]
+background_mode = 2
+sky = SubResource("ceu")
+ambient_light_source = 3
+ambient_light_energy = 0.7
+tonemap_mode = 2
+
+[node name="Jogo" type="Node3D"]
+script = ExtResource("1")
+
+[node name="Ambiente" type="WorldEnvironment" parent="."]
+environment = SubResource("ambiente")
+
+[node name="Sol" type="DirectionalLight3D" parent="."]
+rotation = Vector3(-0.9, 0.6, 0)
+light_energy = 1.2
+shadow_enabled = true
+directional_shadow_mode = 1
+directional_shadow_max_distance = 45.0
+
+[node name="Moto" parent="." instance=ExtResource("3")]
+
+[node name="Partida" type="Node" parent="." node_paths=PackedStringArray("moto")]
+script = ExtResource("2")
+moto = NodePath("../Moto")
+
+[node name="Remotas" type="Node3D" parent="." node_paths=PackedStringArray("moto")]
+script = ExtResource("9")
+moto = NodePath("../Moto")
+
+[node name="Camera" type="Camera3D" parent="." node_paths=PackedStringArray("moto")]
+current = true
+script = ExtResource("4")
+moto = NodePath("../Moto")
+
+[node name="Hud" type="CanvasLayer" parent="." node_paths=PackedStringArray("moto", "partida")]
+partida = NodePath("../Partida")
+script = ExtResource("5")
+moto = NodePath("../Moto")
+
+[node name="Painel" type="Control" parent="Hud"]
+script = ExtResource("13")
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -330.0
+offset_top = -246.0
+offset_right = -24.0
+offset_bottom = -20.0
+
+[node name="Total" type="Label" parent="Hud"]
+theme_type_variation = &"Placa"
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_top = 12.0
+grow_horizontal = 2
+horizontal_alignment = 1
+
+[node name="Manobra" type="PanelContainer" parent="Hud"]
+visible = false
+theme_type_variation = &"Cartao"
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -210.0
+offset_right = 210.0
+offset_top = -24.0
+offset_bottom = -20.0
+grow_horizontal = 2
+grow_vertical = 0
+
+[node name="Coluna" type="VBoxContainer" parent="Hud/Manobra"]
+theme_override_constants/separation = 6
+
+[node name="Titulo" type="Label" parent="Hud/Manobra/Coluna"]
+theme_type_variation = &"Titulo"
+theme_override_font_sizes/font_size = 38
+horizontal_alignment = 1
+
+[node name="Detalhe" type="Label" parent="Hud/Manobra/Coluna"]
+horizontal_alignment = 1
+
+[node name="Medidor" type="Control" parent="Hud/Manobra/Coluna"]
+custom_minimum_size = Vector2(0, 24)
+script = ExtResource("7")
+
+[node name="Aviso" type="Label" parent="Hud"]
+theme_type_variation = &"Placa"
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_top = 66.0
+grow_horizontal = 2
+theme_override_colors/font_color = Color(1, 0.85, 0.3, 1)
+theme_override_font_sizes/font_size = 28
+horizontal_alignment = 1
+
+[node name="Contagem" type="Label" parent="Hud"]
+theme_type_variation = &"Titulo"
+anchors_preset = 14
+anchor_top = 0.5
+anchor_right = 1.0
+anchor_bottom = 0.5
+offset_top = -210.0
+offset_bottom = -10.0
+theme_override_colors/font_outline_color = Color(0.06, 0.07, 0.09, 1)
+theme_override_constants/outline_size = 24
+theme_override_font_sizes/font_size = 180
+horizontal_alignment = 1
+
+[node name="Ajuda" type="Label" parent="Hud"]
+theme_type_variation = &"Lista"
+offset_left = 24.0
+offset_top = 20.0
+
+[node name="CamadaToque" type="CanvasLayer" parent="."]
+
+[node name="Toque" type="Control" parent="CamadaToque" node_paths=PackedStringArray("moto", "menus")]
+script = ExtResource("8")
+menus = [NodePath("../../MenuPausa"), NodePath("../../MenuRede"), NodePath("../../MenuInicial"), NodePath("../../Resultado")]
+moto = NodePath("../../Moto")
+
+[node name="MenuPausa" type="CanvasLayer" parent="." node_paths=PackedStringArray("toque", "outros")]
+process_mode = 3
+layer = 2
+script = ExtResource("6")
+toque = NodePath("../CamadaToque/Toque")
+outros = [NodePath("../MenuRede"), NodePath("../MenuInicial")]
+
+[node name="Fundo" type="ColorRect" parent="MenuPausa"]
+color = Color(0.04, 0.05, 0.07, 0.86)
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Margem" type="MarginContainer" parent="MenuPausa"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme_override_constants/margin_left = 56
+theme_override_constants/margin_right = 56
+theme_override_constants/margin_top = 34
+theme_override_constants/margin_bottom = 34
+
+[node name="Lados" type="HBoxContainer" parent="MenuPausa/Margem"]
+theme_override_constants/separation = 40
+
+[node name="Acoes" type="VBoxContainer" parent="MenuPausa/Margem/Lados"]
+custom_minimum_size = Vector2(330, 0)
+theme_override_constants/separation = 8
+
+[node name="Titulo" type="Label" parent="MenuPausa/Margem/Lados/Acoes"]
+unique_name_in_owner = true
+theme_type_variation = &"Titulo"
+theme_override_font_sizes/font_size = 64
+text = "Pausa"
+
+[node name="Continuar" type="Button" parent="MenuPausa/Margem/Lados/Acoes"]
+unique_name_in_owner = true
+theme_type_variation = &"BotaoPrincipal"
+custom_minimum_size = Vector2(0, 56)
+text = ""
+
+[node name="Recomecar" type="Button" parent="MenuPausa/Margem/Lados/Acoes"]
+unique_name_in_owner = true
+theme_type_variation = &"BotaoMenu"
+custom_minimum_size = Vector2(0, 56)
+alignment = 0
+text = "Recomeçar"
+
+[node name="Multiplayer" type="Button" parent="MenuPausa/Margem/Lados/Acoes"]
+unique_name_in_owner = true
+theme_type_variation = &"BotaoMenu"
+custom_minimum_size = Vector2(0, 56)
+alignment = 0
+text = "Multiplayer"
+
+[node name="MenuInicial" type="Button" parent="MenuPausa/Margem/Lados/Acoes"]
+unique_name_in_owner = true
+theme_type_variation = &"BotaoMenu"
+custom_minimum_size = Vector2(0, 56)
+alignment = 0
+text = "Menu inicial"
+
+[node name="Vazio" type="Control" parent="MenuPausa/Margem/Lados/Acoes"]
+size_flags_vertical = 3
+
+[node name="Creditos" type="Button" parent="MenuPausa/Margem/Lados/Acoes"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 46)
+text = "Créditos e licenças"
+
+[node name="Sair" type="Button" parent="MenuPausa/Margem/Lados/Acoes"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 46)
+text = "Sair do jogo"
+
+[node name="Abas" type="TabContainer" parent="MenuPausa/Margem/Lados"]
+unique_name_in_owner = true
+size_flags_horizontal = 3
+
+[node name="Jogo" type="VBoxContainer" parent="MenuPausa/Margem/Lados/Abas"]
+theme_override_constants/separation = 10
+
+[node name="Moto" type="Button" parent="MenuPausa/Margem/Lados/Abas/Jogo"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 56)
+alignment = 0
+
+[node name="Modo" type="Button" parent="MenuPausa/Margem/Lados/Abas/Jogo"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 56)
+alignment = 0
+
+[node name="Vista" type="Button" parent="MenuPausa/Margem/Lados/Abas/Jogo"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 56)
+alignment = 0
+
+[node name="Ajuda" type="Button" parent="MenuPausa/Margem/Lados/Abas/Jogo"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 56)
+alignment = 0
+
+[node name="Vídeo" type="VBoxContainer" parent="MenuPausa/Margem/Lados/Abas"]
+theme_override_constants/separation = 10
+
+[node name="Qualidade" type="Button" parent="MenuPausa/Margem/Lados/Abas/Vídeo"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 56)
+alignment = 0
+
+[node name="Quadros" type="Button" parent="MenuPausa/Margem/Lados/Abas/Vídeo"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 56)
+alignment = 0
+
+[node name="Compativel" type="Button" parent="MenuPausa/Margem/Lados/Abas/Vídeo"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 56)
+alignment = 0
+
+[node name="Controles" type="VBoxContainer" parent="MenuPausa/Margem/Lados/Abas"]
+theme_override_constants/separation = 10
+
+[node name="Direcao" type="Button" parent="MenuPausa/Margem/Lados/Abas/Controles"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 56)
+alignment = 0
+
+[node name="Vibracao" type="Button" parent="MenuPausa/Margem/Lados/Abas/Controles"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 56)
+alignment = 0
+
+[node name="Ajustar" type="Button" parent="MenuPausa/Margem/Lados/Abas/Controles"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 56)
+alignment = 0
+
+[node name="Aviso" type="Label" parent="MenuPausa/Margem/Lados/Abas/Controles"]
+unique_name_in_owner = true
+theme_type_variation = &"Discreto"
+
+[node name="Rolagem" type="ScrollContainer" parent="MenuPausa/Margem/Lados/Abas/Controles"]
+unique_name_in_owner = true
+size_flags_vertical = 3
+follow_focus = true
+horizontal_scroll_mode = 0
+
+[node name="Grade" type="GridContainer" parent="MenuPausa/Margem/Lados/Abas/Controles/Rolagem"]
+unique_name_in_owner = true
+size_flags_horizontal = 3
+theme_override_constants/h_separation = 16
+theme_override_constants/v_separation = 6
+columns = 3
+
+[node name="Restaurar" type="Button" parent="MenuPausa/Margem/Lados/Abas/Controles"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 48)
+text = "Restaurar teclas padrão"
+
+[node name="MenuRede" parent="." instance=ExtResource("10")]
+
+[node name="MenuInicial" parent="." instance=ExtResource("11")]
+
+[node name="Resultado" parent="." node_paths=PackedStringArray("partida") instance=ExtResource("12")]
+partida = NodePath("../Partida")

@@ -1,0 +1,20 @@
+[Unit]
+Description=Servidor do Super Grau
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+ExecStart=/opt/super-grau/super-grau-servidor.x86_64 --headless -- --porta=24680
+Restart=always
+RestartSec=3
+# Usuário temporário, sem acesso às pastas pessoais nem escrita no sistema.
+DynamicUser=yes
+StateDirectory=super-grau
+Environment=HOME=/var/lib/super-grau XDG_DATA_HOME=/var/lib/super-grau
+ProtectHome=yes
+PrivateDevices=yes
+CapabilityBoundingSet=
+MemoryMax=512M
+
+[Install]
+WantedBy=multi-user.target

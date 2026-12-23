@@ -1,0 +1,58 @@
+[gd_resource type="Resource" script_class="DadosMoto" format=3]
+
+[ext_resource type="Script" path="res://motos/dados_moto.gd" id="1"]
+
+[sub_resource type="Curve" id="torque"]
+_limits = [0.0, 26.9, 0.0, 9500.0]
+_data = [Vector2(0, 12), 0.0000000, 0.0040000, 1, 1, Vector2(1500, 18), 0.0040000, 0.0033333, 1, 1, Vector2(3000, 23), 0.0033333, 0.0018667, 1, 1, Vector2(4500, 25.8), 0.0018667, 0.0008800, 1, 1, Vector2(5750, 26.9), 0.0008800, -0.0018857, 1, 1, Vector2(7500, 23.6), -0.0018857, -0.0046000, 1, 1, Vector2(8500, 19), -0.0046000, -0.0070000, 1, 1, Vector2(9500, 12), -0.0070000, 0.0000000, 1, 1]
+point_count = 8
+
+[resource]
+script = ExtResource("1")
+curva_torque = SubResource("torque")
+marcha_lenta = 1400.0
+corte_giro = 8800.0
+giro_minimo = 650.0
+freio_motor = 6.5
+inercia_motor = 0.022
+torque_partida = 22.0
+giro_partida = 1300.0
+embreagem_folga = 2.2
+embreagem_inicio = 0.7
+embreagem_fim = 0.3
+relacoes = PackedFloat32Array(3.2, 1.95, 1.43, 1.12, 0.92, 0.79)
+reducao_primaria = 2.8
+reducao_final = 2.857
+tempo_troca = 0.2
+torque_reducao = 1.0
+inercia_roda_traseira = 0.75
+massa_moto = 160.0
+massa_piloto = 75.0
+entre_eixos = 1.425
+centro_de_massa = Vector3(0, 0.83, 0.07)
+inercia = Vector3(48, 34, 19)
+arrasto_cda = 0.52
+alcance_corpo = 0.5
+inclinacao_max = 0.7
+esterco_max = 0.7
+caster = 0.48
+agilidade = 2.6
+freio_dianteiro_max = 2150.0
+freio_traseiro_max = 900.0
+curso_dianteiro = 0.245
+mola_dianteira = 15000.0
+amortecedor_dianteiro = 1500.0
+curso_traseiro = 0.225
+mola_traseira = 20000.0
+amortecedor_traseiro = 1850.0
+raio_dianteiro = 0.348
+raio_traseiro = 0.325
+aderencia = 1.05
+aderencia_terra = 0.88
+rigidez_lateral = 11.0
+camadas_som = PackedInt32Array(1400, 2500, 3900, 5600, 8400)
+cor = Color(0.85, 0.85, 0.82, 1)
+altura_banco = 0.88
+comprimento_garfo = 0.84
+postura = -0.05
+carenagem = false

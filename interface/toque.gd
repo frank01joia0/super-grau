@@ -1,0 +1,340 @@
+class_name Toque
+extends Control
+## Controles na tela: cada dedo segura uma peça e aciona as mesmas ações do teclado.
+## No modo de ajuste, arrastar move a peça e dois dedos mudam o tamanho.
+
+signal ajuste_terminado
+
+enum Tipo { ALAVANCA, BOTAO }
+
+## Tipo, tamanho em pontos, texto. O nome da peça é o da ação, menos `guidao`, que junta direção e corpo.
+const PECAS: Dictionary[String, Array] = {
+	"guidao": [Tipo.ALAVANCA, Vector2(210, 210), ""],
+	"acelerador": [Tipo.BOTAO, Vector2(150, 150), "GÁS"],
+	"freio_dianteiro": [Tipo.BOTAO, Vector2(120, 120), "FREIO D"],
+	"freio_traseiro": [Tipo.BOTAO, Vector2(120, 120), "FREIO T"],
+	"embreagem": [Tipo.BOTAO, Vector2(120, 120), "EMBR."],
+	"subir_marcha": [Tipo.BOTAO, Vector2(92, 92), "+"],
+	"descer_marcha": [Tipo.BOTAO, Vector2(92, 92), "−"],
+	"partida": [Tipo.BOTAO, Vector2(150, 80), "PARTIDA"],
+	"reiniciar": [Tipo.BOTAO, Vector2(110, 60), "VOLTAR"],
+	"pausa": [Tipo.BOTAO, Vector2(70, 60), "II"],
+	"camera": [Tipo.BOTAO, Vector2(110, 60), "CÂMERA"],
+	"seta_esquerda": [Tipo.BOTAO, Vector2(80, 60), "<"],
+	"seta_direita": [Tipo.BOTAO, Vector2(80, 60), ">"],
+}
+const EIXOS_GUIDAO: Array[String] = ["esquerda", "direita", "corpo_tras", "corpo_frente"]
+const FOLGA_DIRECAO: float = 0.08
+## Maior que a da direção, para o polegar não mover o corpo sem querer.
+const FOLGA_CORPO: float = 0.4
+const INCLINACAO_TOTAL: float = deg_to_rad(28.0)
+const FOLGA_INCLINACAO: float = 0.06
+const ESCALA_MIN: float = 0.6
+const ESCALA_MAX: float = 1.8
+const FUNDO: Color = Color(0.05, 0.06, 0.08, 0.5)
+const BORDA: Color = Color(1, 1, 1, 0.55)
+const CHEIO: Color = Color(1.0, 0.76, 0.1, 0.85)
+const FONTE: Font = preload("res://interface/fontes/BarlowCondensed-ExtraBoldItalic.ttf")
+## Pedais com cor própria, para achar com o canto do olho.
+const CORES: Dictionary[String, Color] = {
+	"acelerador": Color(1.0, 0.76, 0.1, 0.9), "freio_dianteiro": Color(1.0, 0.36, 0.27, 0.9), "freio_traseiro": Color(1.0, 0.36, 0.27, 0.9),
+}
+
+@export var moto: Moto
+## Com um destes aberto, a tela é do menu. Em sala o jogo não pausa, então é preciso soltar tudo.
+@export var menus: Array[CanvasLayer]
+
+var ajustando: bool = false
+## Dedo → peça que ele segura.
+var _dedos: Dictionary[int, String] = {}
+var _posicoes: Dictionary[int, Vector2] = {}
+var _valores: Dictionary[String, float] = {}
+var _alavanca: Vector2 = Vector2.ZERO
+var _escolhida: String = ""
+var _lateral: float = 0.0
+var _cortava: bool = false
+var _barra_ajuste: HBoxContainer
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for menu: CanvasLayer in menus:
+		menu.visibility_changed.connect(_soltar_tudo)
+	moto.bateu.connect(func(forca: float) -> void: _vibrar(roundi(clampf(forca * 25.0, 30.0, 250.0)), clampf(forca / 8.0, 0.2, 1.0)))
+	_barra_ajuste = HBoxContainer.new()
+	_barra_ajuste.add_theme_constant_override("separation", 14)
+	_barra_ajuste.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_barra_ajuste.offset_top = 170.0
+	_barra_ajuste.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	add_child(_barra_ajuste)
+	for item: Array in [["Menor", _redimensionar.bind(1.0 / 1.1)], ["Maior", _redimensionar.bind(1.1)], ["Restaurar", _restaurar], ["Pronto", _terminar_ajuste]]:
+		var botao: Button = Button.new()
+		botao.text = item[0]
+		botao.custom_minimum_size = Vector2(130, 64)
+		botao.focus_mode = Control.FOCUS_NONE
+		botao.pressed.connect(item[1])
+		_barra_ajuste.add_child(botao)
+	_barra_ajuste.hide()
+
+
+func _notification(o_que: int) -> void:
+	if o_que in [NOTIFICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_EXIT_TREE]:
+		_soltar_tudo()
+
+
+func _process(_delta: float) -> void:
+	visible = Controles.usando_toque and (not Partida.no_menu or ajustando)
+	if visible:
+		queue_redraw()
+
+
+func _physics_process(delta: float) -> void:
+	if ajustando or not visible:
+		return
+	if Controles.por_inclinacao:
+		var alvo: float = direcao_da_inclinacao(Input.get_accelerometer())
+		_lateral = lerpf(_lateral, alvo, 1.0 - exp(-14.0 * delta))
+		_eixo("esquerda", "direita", _lateral)
+	var cortando: bool = moto.trem.cortando
+	if cortando and not _cortava:
+		_vibrar(25, 0.35)
+	_cortava = cortando
+
+
+func _input(evento: InputEvent) -> void:
+	if menus.any(func(menu: CanvasLayer) -> bool: return menu.visible):
+		return
+	if evento is InputEventScreenTouch:
+		var toque: InputEventScreenTouch = evento
+		if toque.pressed and not toque.canceled:
+			_apertar(toque.index, toque.position)
+		else:
+			_soltar(toque.index)
+	elif evento is InputEventScreenDrag:
+		var arrasto: InputEventScreenDrag = evento
+		_arrastar(arrasto.index, arrasto.position)
+
+
+func comecar_ajuste() -> void:
+	_soltar_tudo()
+	ajustando = true
+	_escolhida = "acelerador"
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_barra_ajuste.show()
+
+
+## Direção de -1 a 1 pela gravidade medida no aparelho deitado. Lado direito para baixo vira à direita.
+static func direcao_da_inclinacao(gravidade: Vector3) -> float:
+	if gravidade.length() < 1.0:
+		return 0.0
+	var angulo: float = asin(clampf(gravidade.x / gravidade.length(), -1.0, 1.0))
+	return _com_folga(angulo / INCLINACAO_TOTAL, FOLGA_INCLINACAO)
+
+
+## Retângulo da peça na tela, dentro da área sem recortes.
+func area(peca: String) -> Rect2:
+	var livre: Rect2 = _area_livre()
+	var ajuste: Vector3 = Controles.toque[peca]
+	var tamanho: Vector2 = (PECAS[peca][1] as Vector2) * ajuste.z
+	var centro: Vector2 = livre.position + Vector2(ajuste.x, ajuste.y) * livre.size
+	var canto: Vector2 = (centro - tamanho / 2.0).clamp(livre.position, (livre.end - tamanho).max(livre.position))
+	return Rect2(canto, tamanho)
+
+
+func aparece(peca: String) -> bool:
+	if ajustando:
+		return true
+	match peca:
+		"subir_marcha", "descer_marcha":
+			return moto.trem.modo != TremDeForca.Modo.AUTOMATICO
+		"partida":
+			return not moto.trem.ligado and not moto.caido
+	return true
+
+
+static func _com_folga(valor: float, folga: float) -> float:
+	return signf(valor) * clampf((absf(valor) - folga) / (1.0 - folga), 0.0, 1.0)
+
+
+func _area_livre() -> Rect2:
+	var tela: Rect2 = Rect2(Vector2.ZERO, size)
+	var janela: Vector2 = Vector2(DisplayServer.window_get_size())
+	if OS.has_feature("mobile") and janela.x > 0.0 and janela.y > 0.0:
+		var segura: Rect2i = DisplayServer.get_display_safe_area()
+		var escala: Vector2 = size / janela
+		var recorte: Rect2 = tela.intersection(Rect2(Vector2(segura.position) * escala, Vector2(segura.size) * escala))
+		if recorte.has_area():
+			tela = recorte
+	return tela.grow(-12.0)
+
+
+func _apertar(dedo: int, onde: Vector2) -> void:
+	var peca: String = _peca_em(onde)
+	_posicoes[dedo] = onde
+	if ajustando:
+		if peca.is_empty() or _barra_ajuste.get_global_rect().has_point(onde):
+			return
+		_escolhida = peca
+	if peca.is_empty() or _dedos.values().has(peca):
+		return
+	_dedos[dedo] = peca
+	if ajustando:
+		return
+	if PECAS[peca][0] == Tipo.BOTAO:
+		_vibrar(15, 0.3)
+		_botao(peca, true)
+	else:
+		_mover(peca, onde)
+
+
+func _arrastar(dedo: int, onde: Vector2) -> void:
+	var antes: Vector2 = _posicoes.get(dedo, onde)
+	if ajustando:
+		if _posicoes.size() == 2 and dedo in _posicoes:
+			# Pinça: a peça escolhida acompanha a distância entre os dedos.
+			var outro: Vector2 = _posicoes[_posicoes.keys().filter(func(d: int) -> bool: return d != dedo)[0]]
+			_redimensionar(onde.distance_to(outro) / maxf(antes.distance_to(outro), 1.0))
+		elif dedo in _dedos:
+			var livre: Rect2 = _area_livre()
+			var centro: Vector2 = (area(_dedos[dedo]).get_center() + onde - antes - livre.position) / livre.size
+			centro = centro.clamp(Vector2.ZERO, Vector2.ONE)
+			Controles.toque[_dedos[dedo]] = Vector3(centro.x, centro.y, Controles.toque[_dedos[dedo]].z)
+	elif dedo in _dedos and PECAS[_dedos[dedo]][0] != Tipo.BOTAO:
+		_mover(_dedos[dedo], onde)
+	_posicoes[dedo] = onde
+
+
+func _soltar(dedo: int) -> void:
+	_posicoes.erase(dedo)
+	if dedo not in _dedos:
+		return
+	var peca: String = _dedos[dedo]
+	_dedos.erase(dedo)
+	if ajustando:
+		return
+	match PECAS[peca][0]:
+		Tipo.BOTAO:
+			_botao(peca, false)
+		Tipo.ALAVANCA:
+			_alavanca = Vector2.ZERO
+			for acao: String in EIXOS_GUIDAO:
+				_valor(acao, 0.0)
+
+
+func _soltar_tudo() -> void:
+	for dedo: int in _dedos.keys():
+		_soltar(dedo)
+	_posicoes.clear()
+	_lateral = 0.0
+	for acao: String in EIXOS_GUIDAO:
+		_valor(acao, 0.0)
+
+
+func _peca_em(onde: Vector2) -> String:
+	var melhor: String = ""
+	var menor: float = INF
+	for peca: String in PECAS:
+		var r: Rect2 = area(peca)
+		# Folga em volta: o dedo cobre a peça e erra um pouco.
+		if aparece(peca) and r.grow(14.0).has_point(onde) and r.get_center().distance_to(onde) < menor:
+			menor = r.get_center().distance_to(onde)
+			melhor = peca
+	return melhor
+
+
+func _mover(peca: String, onde: Vector2) -> void:
+	var r: Rect2 = area(peca)
+	_alavanca = ((onde - r.get_center()) / (r.size.x * 0.5)).limit_length(1.0)
+	if not Controles.por_inclinacao:
+		_eixo("esquerda", "direita", _com_folga(_alavanca.x, FOLGA_DIRECAO))
+	_eixo("corpo_frente", "corpo_tras", _com_folga(_alavanca.y, FOLGA_CORPO))
+
+
+func _eixo(negativa: String, positiva: String, valor: float) -> void:
+	_valor(negativa, maxf(-valor, 0.0))
+	_valor(positiva, maxf(valor, 0.0))
+
+
+func _valor(acao: String, valor: float) -> void:
+	if is_equal_approx(_valores.get(acao, 0.0), valor):
+		return
+	_valores[acao] = valor
+	if valor > 0.0:
+		Input.action_press(acao, valor)
+	else:
+		Input.action_release(acao)
+
+
+## Como evento, para a pausa (que só ouve eventos) também receber.
+func _botao(acao: String, apertado: bool) -> void:
+	_valores[acao] = 1.0 if apertado else 0.0
+	var evento: InputEventAction = InputEventAction.new()
+	evento.action = acao
+	evento.pressed = apertado
+	Input.parse_input_event(evento)
+
+
+func _vibrar(milissegundos: int, forca: float) -> void:
+	if Controles.vibracao and Controles.usando_toque:
+		Input.vibrate_handheld(milissegundos, forca)
+
+
+func _redimensionar(fator: float) -> void:
+	var ajuste: Vector3 = Controles.toque[_escolhida]
+	ajuste.z = clampf(ajuste.z * fator, ESCALA_MIN, ESCALA_MAX)
+	Controles.toque[_escolhida] = ajuste
+
+
+func _restaurar() -> void:
+	Controles.toque = Controles.TOQUE_PADRAO.duplicate()
+
+
+func _terminar_ajuste() -> void:
+	_dedos.clear()
+	_posicoes.clear()
+	ajustando = false
+	process_mode = Node.PROCESS_MODE_INHERIT
+	_barra_ajuste.hide()
+	Controles.salvar_opcoes()
+	ajuste_terminado.emit()
+
+
+func _draw() -> void:
+	for peca: String in PECAS:
+		if not aparece(peca):
+			continue
+		var r: Rect2 = area(peca)
+		var valor: float = _valores.get(peca, 0.0)
+		var borda: Color = CHEIO if ajustando and peca == _escolhida else BORDA
+		if PECAS[peca][0] == Tipo.ALAVANCA:
+			var raio: float = r.size.x / 2.0
+			var centro: Vector2 = r.get_center()
+			draw_circle(centro, raio, FUNDO)
+			draw_arc(centro, raio, 0.0, TAU, 48, borda, 3.0, true)
+			for i: int in 4:
+				var d: Vector2 = Vector2.RIGHT.rotated(i * PI / 2.0)
+				var p: Vector2 = centro + d * raio * 0.82
+				var lado: Vector2 = d.orthogonal() * raio * 0.08
+				draw_colored_polygon(PackedVector2Array([p + d * raio * 0.1, p + lado, p - lado]), BORDA)
+			draw_circle(centro + _alavanca * raio * 0.6, raio * 0.36, CHEIO if _alavanca != Vector2.ZERO else BORDA)
+			continue
+		var caixa: StyleBoxFlat = StyleBoxFlat.new()
+		var cor: Color = CORES.get(peca, BORDA)
+		caixa.bg_color = CORES.get(peca, CHEIO) if valor > 0.0 else FUNDO
+		caixa.border_color = borda if ajustando else cor
+		caixa.set_border_width_all(4 if peca in CORES else 2)
+		# Os de pilotar são redondos; os do alto, placas inclinadas.
+		if r.size.x == r.size.y:
+			caixa.set_corner_radius_all(roundi(r.size.x / 2.0))
+		else:
+			caixa.set_corner_radius_all(8)
+			caixa.skew = Vector2(0.15, 0.0)
+		caixa.anti_aliasing_size = 1.5
+		if valor > 0.0:
+			r = r.grow(-r.size.x * 0.03)
+		draw_style_box(caixa, r)
+		var texto: String = PECAS[peca][2]
+		var corpo: int = roundi((50.0 if texto.length() == 1 else (34.0 if peca == "acelerador" else 25.0)) * Controles.toque[peca].z)
+		draw_string(FONTE, Vector2(r.position.x, r.get_center().y + corpo * 0.35), texto, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, corpo,
+			Color(0.06, 0.07, 0.09) if valor > 0.0 else Color(1, 1, 1, 0.95))

@@ -1,0 +1,206 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://interface/menu_rede.gd" id="1"]
+
+[node name="MenuRede" type="CanvasLayer"]
+layer = 2
+script = ExtResource("1")
+
+[node name="Fundo" type="ColorRect" parent="."]
+color = Color(0.05, 0.06, 0.08, 0.93)
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Margem" type="MarginContainer" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme_override_constants/margin_left = 70
+theme_override_constants/margin_right = 70
+theme_override_constants/margin_top = 20
+theme_override_constants/margin_bottom = 20
+
+[node name="Coluna" type="VBoxContainer" parent="Margem"]
+theme_override_constants/separation = 10
+
+[node name="Topo" type="HBoxContainer" parent="Margem/Coluna"]
+theme_override_constants/separation = 16
+
+[node name="Voltar" type="Button" parent="Margem/Coluna/Topo"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 48)
+text = "Voltar"
+
+[node name="Titulo" type="Label" parent="Margem/Coluna/Topo"]
+theme_type_variation = &"Titulo"
+text = "Multiplayer"
+
+[node name="Aviso" type="Label" parent="Margem/Coluna/Topo"]
+unique_name_in_owner = true
+size_flags_horizontal = 3
+horizontal_alignment = 2
+autowrap_mode = 2
+theme_override_colors/font_color = Color(1, 0.85, 0.3, 1)
+
+[node name="Entrada" type="VBoxContainer" parent="Margem/Coluna"]
+unique_name_in_owner = true
+size_flags_vertical = 3
+theme_override_constants/separation = 12
+
+[node name="LinhaNome" type="HBoxContainer" parent="Margem/Coluna/Entrada"]
+theme_override_constants/separation = 12
+
+[node name="Rotulo" type="Label" parent="Margem/Coluna/Entrada/LinhaNome"]
+text = "Seu nome"
+
+[node name="Nome" type="LineEdit" parent="Margem/Coluna/Entrada/LinhaNome"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(300, 46)
+
+[node name="Lados" type="HBoxContainer" parent="Margem/Coluna/Entrada"]
+size_flags_vertical = 3
+theme_override_constants/separation = 24
+
+[node name="CartaoLocal" type="PanelContainer" parent="Margem/Coluna/Entrada/Lados"]
+size_flags_horizontal = 3
+theme_type_variation = &"Cartao"
+
+[node name="Local" type="VBoxContainer" parent="Margem/Coluna/Entrada/Lados/CartaoLocal"]
+theme_override_constants/separation = 10
+
+[node name="Titulo" type="Label" parent="Margem/Coluna/Entrada/Lados/CartaoLocal/Local"]
+theme_type_variation = &"Subtitulo"
+text = "Na mesma rede Wi-Fi"
+
+[node name="CartaoOnline" type="PanelContainer" parent="Margem/Coluna/Entrada/Lados"]
+size_flags_horizontal = 3
+theme_type_variation = &"Cartao"
+
+[node name="Online" type="VBoxContainer" parent="Margem/Coluna/Entrada/Lados/CartaoOnline"]
+theme_override_constants/separation = 10
+
+[node name="Titulo" type="Label" parent="Margem/Coluna/Entrada/Lados/CartaoOnline/Online"]
+theme_type_variation = &"Subtitulo"
+text = "Pela internet"
+
+[node name="LinhaEndereco" type="HBoxContainer" parent="Margem/Coluna/Entrada/Lados/CartaoLocal/Local"]
+
+[node name="Endereco" type="LineEdit" parent="Margem/Coluna/Entrada/Lados/CartaoLocal/Local/LinhaEndereco"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 46)
+size_flags_horizontal = 3
+placeholder_text = "Endereço (se a busca não achar)"
+virtual_keyboard_type = 6
+
+[node name="EntrarEndereco" type="Button" parent="Margem/Coluna/Entrada/Lados/CartaoLocal/Local/LinhaEndereco"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(110, 46)
+text = "Entrar"
+
+[node name="CriarLocal" type="Button" parent="Margem/Coluna/Entrada/Lados/CartaoLocal/Local"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 50)
+theme_type_variation = &"BotaoPrincipal"
+text = "Criar sala"
+
+[node name="Procurando" type="Label" parent="Margem/Coluna/Entrada/Lados/CartaoLocal/Local"]
+unique_name_in_owner = true
+text = "Procurando salas…"
+
+[node name="Rolagem" type="ScrollContainer" parent="Margem/Coluna/Entrada/Lados/CartaoLocal/Local"]
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="Achadas" type="VBoxContainer" parent="Margem/Coluna/Entrada/Lados/CartaoLocal/Local/Rolagem"]
+unique_name_in_owner = true
+size_flags_horizontal = 3
+
+[node name="LinhaCodigo" type="HBoxContainer" parent="Margem/Coluna/Entrada/Lados/CartaoOnline/Online"]
+
+[node name="Codigo" type="LineEdit" parent="Margem/Coluna/Entrada/Lados/CartaoOnline/Online/LinhaCodigo"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 46)
+size_flags_horizontal = 3
+placeholder_text = "Código da sala"
+
+[node name="EntrarCodigo" type="Button" parent="Margem/Coluna/Entrada/Lados/CartaoOnline/Online/LinhaCodigo"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(110, 46)
+text = "Entrar"
+
+[node name="CriarOnline" type="Button" parent="Margem/Coluna/Entrada/Lados/CartaoOnline/Online"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 50)
+theme_type_variation = &"BotaoPrincipal"
+text = "Criar sala no servidor"
+
+[node name="Dica" type="Label" parent="Margem/Coluna/Entrada/Lados/CartaoOnline/Online"]
+autowrap_mode = 2
+unique_name_in_owner = true
+theme_type_variation = &"Discreto"
+
+[node name="Servidor" type="LineEdit" parent="Margem/Coluna/Entrada/Lados/CartaoOnline/Online"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 46)
+placeholder_text = "Endereço do servidor"
+virtual_keyboard_type = 7
+
+[node name="Sala" type="VBoxContainer" parent="Margem/Coluna"]
+unique_name_in_owner = true
+visible = false
+size_flags_vertical = 3
+theme_override_constants/separation = 12
+
+[node name="TituloSala" type="Label" parent="Margem/Coluna/Sala"]
+unique_name_in_owner = true
+theme_type_variation = &"Subtitulo"
+
+[node name="CartaoJogadores" type="PanelContainer" parent="Margem/Coluna/Sala"]
+size_flags_vertical = 3
+theme_type_variation = &"Cartao"
+
+[node name="Jogadores" type="Label" parent="Margem/Coluna/Sala/CartaoJogadores"]
+unique_name_in_owner = true
+size_flags_vertical = 1
+vertical_alignment = 0
+theme_override_constants/line_spacing = 8
+theme_override_font_sizes/font_size = 26
+
+[node name="Botoes" type="HBoxContainer" parent="Margem/Coluna/Sala"]
+theme_override_constants/separation = 12
+
+[node name="Modo" type="Button" parent="Margem/Coluna/Sala/Botoes"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 52)
+size_flags_horizontal = 3
+
+[node name="Moto" type="Button" parent="Margem/Coluna/Sala/Botoes"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 52)
+size_flags_horizontal = 3
+
+[node name="Cor" type="Button" parent="Margem/Coluna/Sala/Botoes"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 52)
+size_flags_horizontal = 3
+
+[node name="Colisao" type="Button" parent="Margem/Coluna/Sala/Botoes"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 52)
+size_flags_horizontal = 3
+
+[node name="Acoes" type="HBoxContainer" parent="Margem/Coluna/Sala"]
+theme_override_constants/separation = 12
+
+[node name="Comecar" type="Button" parent="Margem/Coluna/Sala/Acoes"]
+theme_type_variation = &"BotaoPrincipal"
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 56)
+size_flags_horizontal = 3
+
+[node name="SairSala" type="Button" parent="Margem/Coluna/Sala/Acoes"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 56)
+size_flags_horizontal = 3
+text = "Sair da sala"
